@@ -1,0 +1,187 @@
+'use strict';
+const FIELDSETS={
+ cash:[
+  ['Место составления договора (например: г. Оренбург)','contract_city','Общие сведения'],['Дата договора','contract_date'],
+  ['ФИО продавца','seller_name','Продавец'],['Дата рождения продавца','seller_dob'],['Серия паспорта продавца','seller_passport_series'],['Номер паспорта продавца','seller_passport_number'],['Дата выдачи паспорта продавца','seller_passport_date'],['Кем выдан паспорт продавца','seller_passport_issuer'],['Код подразделения продавца','seller_passport_code'],['Адрес регистрации продавца','seller_reg_address'],
+  ['ФИО покупателя','buyer_name','Покупатель'],['Дата рождения покупателя','buyer_dob'],['Серия паспорта покупателя','buyer_passport_series'],['Номер паспорта покупателя','buyer_passport_number'],['Дата выдачи паспорта покупателя','buyer_passport_date'],['Кем выдан паспорт покупателя','buyer_passport_issuer'],['Код подразделения покупателя','buyer_passport_code'],['Адрес регистрации покупателя','buyer_reg_address'],
+  ['Адрес объекта недвижимости','property_address','Объект недвижимости'],['Площадь, кв. м','property_area'],['Этаж','property_floor'],['Основание права собственности','ownership_basis','Право собственности'],['Дата регистрации права','ownership_reg_date'],['Номер записи регистрации','ownership_reg_number'],['Кадастровый номер','cadastral_number'],['Ограничения / обременения по ЕГРН','encumbrances'],['Статус регистрации жильцов (введите фразу целиком)','registered_persons'],
+  ['Цена цифрами (как в шаблоне)','price_digits','Расчёт'],['Цена прописью','price_words']
+ ],
+ domclick:[
+  ['Место составления договора (строка целиком)','contract_city_line','Общие сведения'],['Дата договора прописью','contract_date_words'],
+  ['ФИО представителя продавца','representative_name','Представитель продавца'],['ФИО представителя в родительном падеже','representative_name_genitive'],['Дата рождения представителя','representative_dob'],['Серия паспорта представителя','representative_passport_series'],['Номер паспорта представителя','representative_passport_number'],['Дата выдачи паспорта представителя','representative_passport_date'],['Кем выдан паспорт представителя','representative_passport_issuer'],['Код подразделения представителя','representative_passport_code'],['Адрес регистрации представителя','representative_reg_address'],
+  ['ФИО продавца в родительном падеже','seller_name_genitive','Продавец (доверитель)'],['Дата рождения продавца','seller_dob'],['Серия паспорта продавца','seller_passport_series'],['Номер паспорта продавца','seller_passport_number'],['Дата выдачи паспорта продавца','seller_passport_date'],['Кем выдан паспорт продавца','seller_passport_issuer'],['Код подразделения продавца','seller_passport_code'],['Адрес регистрации продавца','seller_reg_address'],
+  ['ФИО покупателя','buyer_name','Покупатель'],['ФИО покупателя в дательном падеже','buyer_name_dative'],['Дата рождения покупателя','buyer_dob'],['Серия паспорта покупателя','buyer_passport_series'],['Номер паспорта покупателя','buyer_passport_number'],['Дата выдачи паспорта покупателя','buyer_passport_date'],['Кем выдан паспорт покупателя','buyer_passport_issuer'],['Код подразделения покупателя','buyer_passport_code'],['Адрес регистрации покупателя','buyer_reg_address'],
+  ['Адрес квартиры','property_address','Объект недвижимости'],['Площадь, кв. м','property_area'],['Этаж прописью (например, втором)','property_floor_word'],['Кадастровый номер','cadastral_number'],['Площадь прописью','property_area_words'],['Статус регистрации жильцов (введите фразу целиком)','registered_persons'],
+  ['Полное основание права собственности (как в выписке)','ownership_basis','Право собственности'],['Дата регистрации права','ownership_reg_date'],['Номер записи регистрации','ownership_reg_number'],
+  ['Цена цифрами','price_digits','Расчёт через Домклик'],['Цена прописью','price_words'],['Первоначальный взнос цифрами','down_payment_digits'],['Первоначальный взнос прописью','down_payment_words'],['Сумма кредита цифрами','loan_digits'],['Сумма кредита прописью','loan_words'],['Номер кредитного договора','loan_contract_number'],['Дата кредитного договора','loan_contract_date'],
+  ['Дата доверенности','power_date','Доверенность'],['Серия доверенности','power_series'],['Номер доверенности','power_number'],['Реестровый номер доверенности','power_registry_number'],['ФИО нотариуса','notary_name'],['Семейное положение продавца на момент приобретения','seller_marital_status'],
+  ['Счёт заёмщика в ПАО Сбербанк','borrower_bank_account','Банковские реквизиты'],['Лицевой счёт продавца','seller_bank_account'],
+ ]
+};
+const $=s=>document.querySelector(s); const formRoot=$('#formFields'); let activeTemplate='cash';
+function renderFields(){activeTemplate=document.querySelector('input[name="template"]:checked').value;formRoot.replaceChildren();let group=null,grid=null;
+ for(const row of FIELDSETS[activeTemplate]){const [label,key,heading]=row;if(heading){group=document.createElement('section');group.className='group';const h=document.createElement('h3');h.textContent=heading;grid=document.createElement('div');grid.className='fields';group.append(h,grid);formRoot.append(group)}
+  const wrap=document.createElement('label');wrap.className='field';const title=document.createElement('span');title.textContent=label;const input=document.createElement('input');input.type='text';input.autocomplete='off';input.dataset.key=key;input.placeholder='Введите значение';wrap.append(title,input);grid.append(wrap);
+ }
+}
+document.querySelectorAll('input[name="template"]').forEach(x=>x.addEventListener('change',renderFields));renderFields();
+function getFields(){const out={};formRoot.querySelectorAll('[data-key]').forEach(x=>out[x.dataset.key]=x.value.trim());return out}
+function setField(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input)input.value=value}
+function setStatus(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status '+kind}
+const xmlEscape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/\r?\n/g,' ');
+async function createDoc(){if(!$('#reviewConfirm').checked){setStatus('#docStatus','Сначала отметьте подтверждение проверки данных.');return}if(!window.JSZip){setStatus('#docStatus','Не загрузилась библиотека создания DOCX.');return}
+ const fields=getFields();const path=activeTemplate==='cash'?'templates/cash_template.docx':'templates/domclick_template.docx';
+ try{const response=await fetch(path);if(!response.ok)throw new Error('Не удалось открыть локальный шаблон');const zip=await JSZip.loadAsync(await response.arrayBuffer());const file=zip.file('word/document.xml');if(!file)throw new Error('В шаблоне не найден основной текст Word');let xml=await file.async('string');let missing=[];xml=xml.replace(/\{\{([a-z0-9_]+)\}\}/g,(_,key)=>{const v=(fields[key]||'').trim();if(!v)missing.push(key);return xmlEscape(v||'________________')});zip.file('word/document.xml',xml);const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=activeTemplate==='cash'?'Договор_купли-продажи_наличный.docx':'Договор_купли-продажи_Домклик.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);setStatus('#docStatus',`Файл Word подготовлен. ${missing.length?`Пустых полей оставлено подчёркиваниями: ${missing.length}. Проверьте документ целиком.`:'Все поля шаблона заполнены.'}`,'ok')}
+ catch(e){setStatus('#docStatus','Ошибка создания DOCX: '+e.message,'error')}
+}
+$('#makeDoc').addEventListener('click',createDoc);
+// Локальное извлечение паспортных/объектных полей. Не пытаемся угадывать нечитаемые значения.
+function cleanOcrText(value){return String(value||'').replace(/[|¦]/g,'I').replace(/[“”„]/g,'"').replace(/[’‘]/g,"'").replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/\r/g,'\n').replace(/\n{2,}/g,'\n').trim()}
+function tidyPerson(value){return String(value||'').replace(/[0-9|<>\[\]{}]/g,' ').replace(/[^А-ЯЁа-яё -]/g,' ').replace(/\s+/g,' ').trim().toLocaleUpperCase('ru-RU')}
+function linesOf(text){return cleanOcrText(text).split('\n').map(x=>x.trim()).filter(Boolean)}
+function labelledValue(lines, labelRe, stopRe){
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i]; const m=line.match(labelRe);
+  if(!m) continue;
+  let value=line.slice(m[0].length).replace(/^\s*[:№-]?\s*/, '').trim();
+  if(!value && lines[i+1]) value=lines[i+1];
+  if(stopRe) value=value.split(stopRe)[0];
+  value=value.replace(/^[\s:№-]+|[\s;,.]+$/g,'').trim();
+  if(value && value.length>1) return value;
+ }
+ return '';
+}
+function parseCandidates(text,role){
+ const lines=linesOf(text), all=lines.join('\n'), found=[];
+ const add=(label,key,value,confidence='high')=>{if(value)found.push({label,key,value:String(value).trim(),confidence})};
+ const prefix=role==='property'?'':role+'_';
+ if(role==='seller'||role==='buyer'||role==='representative'){
+  const surname=labelledValue(lines,/^(?:фамилия|фамил[ия])\s*[:№-]?\s*/i);
+  const name=labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i);
+  const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
+  const full=[surname,name,patronymic].map(tidyPerson).filter(Boolean);
+  if(full.length===3 && full.every(x=>x.length>1)) add('Фамилия, имя, отчество',prefix+'name',full.join(' '),'high');
+  else {
+   const fioLine=labelledValue(lines,/^(?:ф\.\s*и\.\s*о\.|фио|фамилия\s+имя\s+отчество)\s*[:№-]?\s*/i);
+   const fio=tidyPerson(fioLine);
+   if(fio.split(' ').length===3 && fio.length>8)add('Фамилия, имя, отчество',prefix+'name',fio,'medium');
+  }
+  let m=all.match(/(?:дата\s+рождения|родил(?:ся|ась))\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+  if(!m){m=all.match(/(?:^|\n)\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})\s*(?=года\s+рождения)/i)}
+  if(m)add('Дата рождения',prefix+'dob',m[1].replace(/[\-/]/g,'.'),'high');
+  m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт\s*(?:серия)?|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
+  if(!m)m=all.match(/серия\s*(\d{2}\s?\d{2})\s*(?:номер|№)\s*(\d{6})/i);
+  if(!m)m=all.match(/(?:^|\n)\s*(\d{2})\s?(\d{2})\s+(\d{6})(?:\s|$)/);
+  if(m){const series=m.length===4?m[1]+' '+m[2]:m[1];const number=m.length===4?m[3]:m[2];add('Серия паспорта',prefix+'passport_series',series.replace(/\s+/g,' '),'high');add('Номер паспорта',prefix+'passport_number',number,'high')}
+  m=all.match(/(?:дата\s+выдачи)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+  if(!m){const issueAt=lines.findIndex(x=>/(?:паспорт\s+)?выдан|кем\s+выдан/i.test(x));if(issueAt>=0){for(let j=issueAt;j<Math.min(lines.length,issueAt+6);j++){const dm=lines[j].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);if(dm){m=dm;break}}}}
+  if(m)add('Дата выдачи паспорта',prefix+'passport_date',m[1].replace(/[\-/]/g,'.'),'high');
+  m=all.match(/(?:код\s+подразделения)\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
+  if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''),'high');
+  const issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
+  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer,'medium');
+  const address=labelledValue(lines,/^(?:зарегистрирован(?:а)?\s+по\s+адресу|адрес\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i);
+  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,'medium');
+ }
+ if(role==='property'){
+  let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{6,}:\d+)/i);if(m)add('Кадастровый номер','cadastral_number',m[1],'high');
+  m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'medium');
+  const addr=labelledValue(lines,/^(?:адрес\s+объекта|адрес\s+недвижимости|местоположение)\s*[:№-]?\s*/i);
+  if(addr && addr.length>8)add('Адрес объекта','property_address',addr,'medium');
+ }
+ return found;
+}
+function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
+function showCandidates(text,role){
+ const list=parseCandidates(text,role),root=$('#candidates');root.replaceChildren();
+ if(!text.trim()){root.textContent='Сначала загрузите фото или вставьте распознанный текст.';return}
+ if(!list.length){root.textContent='Однозначные поля не найдены. Проверьте текст или заполните поля вручную; приложение не будет угадывать ФИО.';return}
+ let inserted=0;
+ list.forEach(c=>{
+  const canAuto=c.confidence==='high';
+  const didInsert=canAuto && setFieldIfEmpty(c.key,c.value);
+  if(didInsert)inserted++;
+  const label=document.createElement('label');label.className='candidate';
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=!didInsert;
+  const body=document.createElement('span');const b=document.createElement('b');b.textContent=c.label+(didInsert?' · внесено в поле':'');
+  const small=document.createElement('small');small.textContent=c.value+(c.confidence==='medium'?' · требуется ручная проверка':'');body.append(b,small);label.append(cb,body);root.append(label);label._candidate=c;label.dataset.inserted=didInsert?'1':'0';
+ });
+ const btn=document.createElement('button');btn.className='secondary';btn.textContent='Подставить отмеченные значения';btn.addEventListener('click',()=>{let count=0;root.querySelectorAll('.candidate').forEach(el=>{if(el.querySelector('input').checked){if(setFieldIfEmpty(el._candidate.key,el._candidate.value))count++;}});setStatus('#ocrProgress',count?`Дополнительно внесено значений: ${count}. Проверьте все поля по оригиналу.`:'Новые значения не внесены: поля уже заполнены или ничего не выбрано.','ok')});root.append(btn);
+ if(role==='seller' && !formRoot.querySelector('[data-key=\"seller_name\"]') && formRoot.querySelector('[data-key=\"seller_name_genitive\"]')){const note=document.createElement('p');note.className='status';note.textContent='В выбранном ипотечном шаблоне ФИО продавца требуется в родительном падеже. Автоматически менять падеж небезопасно — это поле нужно проверить и заполнить отдельно.';root.append(note)}
+ setStatus('#ocrProgress',`Найдено значений: ${list.length}. По формату автоматически внесено: ${inserted}. Остальные ожидают подтверждения. Сверьте все значения с оригиналом.`, 'ok');
+}
+$('#scanText').addEventListener('click',()=>showCandidates($('#ocrText').value,$('#ocrRole').value));
+let ocrWorkerPromise=null;
+async function getOcrWorker(){
+ if(!window.Tesseract)throw new Error('Не загрузилась библиотека OCR. Проверьте интернет и обновите страницу.');
+ if(!ocrWorkerPromise){ocrWorkerPromise=window.Tesseract.createWorker('rus+eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(m.status){const pct=typeof m.progress==='number'?` ${Math.round(m.progress*100)}%`:'';setStatus('#ocrProgress',`OCR: ${m.status}${pct}`)}}}).then(async worker=>{await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return worker}).catch(err=>{ocrWorkerPromise=null;throw err})}
+ return ocrWorkerPromise;
+}
+function prepareOcrImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const max=2600,scale=Math.min(2.2,max/Math.max(img.naturalWidth,img.naturalHeight));const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);const data=ctx.getImageData(0,0,w,h),d=data.data;for(let i=0;i<d.length;i+=4){const gray=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];const contrast=Math.max(0,Math.min(255,(gray-128)*1.35+128));d[i]=d[i+1]=d[i+2]=contrast;}ctx.putImageData(data,0,0);URL.revokeObjectURL(url);resolve(canvas)}catch(e){URL.revokeObjectURL(url);reject(e)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Не удалось открыть изображение. Для HEIC попробуйте сохранить фото как JPEG.'))};img.src=url})}
+async function runOcr(file){
+ const worker=await getOcrWorker(),canvas=await prepareOcrImage(file);
+ const first=await worker.recognize(canvas);
+ // Второй проход с бинаризацией полезен для бледных/шумных сканов; выбираем вариант с большей оценкой OCR.
+ const binary=document.createElement('canvas');binary.width=canvas.width;binary.height=canvas.height;
+ const ctx=binary.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0);
+ const image=ctx.getImageData(0,0,binary.width,binary.height),d=image.data;
+ for(let i=0;i<d.length;i+=4){const v=(d[i]+d[i+1]+d[i+2])/3;const px=v>168?255:0;d[i]=d[i+1]=d[i+2]=px;}
+ ctx.putImageData(image,0,0);
+ const second=await worker.recognize(binary);
+ return Number(second.data&&second.data.confidence||0)>Number(first.data&&first.data.confidence||0)?second:first;
+}
+async function handleOcrFile(file){
+ if(!file)return;window.__lastOcrFile=file;$('#candidates').replaceChildren();
+ if(!file.type.startsWith('image/')){setStatus('#ocrProgress','Выберите файл изображения.','error');return}
+ if(file.size>18*1024*1024){setStatus('#ocrProgress','Файл слишком большой. Выберите фото до 18 МБ.','error');return}
+ const button=$('#scanText');button.disabled=true;
+ try{setStatus('#ocrProgress','Подготавливаем фото и загружаем русскую модель OCR…');const result=await runOcr(file);const text=cleanOcrText(result.data&&result.data.text||'');$('#ocrText').value=text;
+  if(!text){setStatus('#ocrProgress','Текст не найден. Снимите документ ровно, без бликов, при хорошем освещении.','error');return}
+  const conf=Number(result.data&&result.data.confidence||0);setStatus('#ocrProgress',`Распознавание завершено. Общая уверенность OCR: ${Math.round(conf)}%. Проверяем поля…`,'ok');showCandidates(text,$('#ocrRole').value);
+ }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось распознать фото: '+(err.message||'ошибка OCR')+'. Проверьте интернет при первой загрузке или вставьте текст через функцию «Сканировать текст» iPhone.','error')}
+ finally{button.disabled=false}
+}
+$('#chooseGallery').addEventListener('click',()=>$('#ocrImage').click());$('#chooseCamera').addEventListener('click',()=>$('#ocrCamera').click());
+$('#ocrImage').addEventListener('change',e=>{handleOcrFile(e.target.files&&e.target.files[0]);e.target.value=''});
+$('#ocrCamera').addEventListener('change',e=>{handleOcrFile(e.target.files&&e.target.files[0]);e.target.value=''});
+function blobAsBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Не удалось подготовить фотографию'));reader.readAsDataURL(blob)})}
+function canvasBlob(canvas,type='image/jpeg',quality=.9){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Не удалось подготовить изображение для отправки')),type,quality))}
+function getCloudText(data){const root=data&&data.result?data.result:data;const candidates=[root?.textAnnotation?.fullText,root?.fullText,root?.text];for(const v of candidates)if(typeof v==='string'&&v.trim())return v.trim();const lines=[];function walk(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(walk);return}if(typeof x.text==='string'&&x.text.trim())lines.push(x.text.trim());for(const [k,v] of Object.entries(x))if(k!=='text'&&typeof v==='object')walk(v)}walk(root);return [...new Set(lines)].join('\n').trim()}
+$('#cloudOcr').addEventListener('click',async()=>{
+ const file=window.__lastOcrFile;
+ if(!file){setStatus('#ocrProgress','Сначала выберите фото или сделайте снимок документа.','error');return}
+ if(!$('#cloudConsent').checked){setStatus('#ocrProgress','Для облачного распознавания сначала поставьте галочку согласия.','error');return}
+ if(file.size>10*1024*1024){setStatus('#ocrProgress','Для облачного распознавания выберите изображение до 10 МБ.','error');return}
+ const btn=$('#cloudOcr');btn.disabled=true;
+ try{
+  setStatus('#ocrProgress','Подготавливаем фото. После этого оно будет отправлено в Yandex Cloud для распознавания…');
+  const canvas=await prepareOcrImage(file);const blob=await canvasBlob(canvas,'image/jpeg',.9);
+  if(blob.size>4*1024*1024)throw new Error('После сжатия файл всё ещё слишком большой. Сделайте фото с меньшим разрешением.');
+  const imageBase64=await blobAsBase64(blob);
+  const response=await fetch('/.netlify/functions/ocr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageBase64,mimeType:'JPEG'})});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.error||`Сервис вернул ошибку ${response.status}`);
+  const text=cleanOcrText(getCloudText(payload));if(!text)throw new Error('Сервис не вернул распознанный текст. Попробуйте другое фото.');
+  $('#ocrText').value=text;showCandidates(text,$('#ocrRole').value);
+  setStatus('#ocrProgress','Облачное распознавание завершено. Проверьте каждую букву и цифру по оригиналу.','ok');
+ }catch(err){console.error(err);setStatus('#ocrProgress','Облачное распознавание не удалось: '+(err.message||'ошибка сервиса')+'. Проверьте настройку ключей в Нетлифай.','error')}
+ finally{btn.disabled=false}
+});
+
+// Encrypted IndexedDB vault (one local encrypted record).
+const DB='realty-local-vault',STORE='records';function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+function reqPromise(req){return new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(password,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function encryptRecord(data,password){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(password,salt),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(data)));return {id:'latest',version:1,salt:b64(salt),iv:b64(iv),cipher:b64(cipher),updated:new Date().toISOString()}}
+async function decryptRecord(rec,password){const key=await derive(password,unb64(rec.salt));const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},key,unb64(rec.cipher));return JSON.parse(new TextDecoder().decode(plain))}
+async function putRecord(rec){const db=await openDB();await reqPromise(db.transaction(STORE,'readwrite').objectStore(STORE).put(rec));db.close()}
+async function getRecord(){const db=await openDB();const rec=await reqPromise(db.transaction(STORE,'readonly').objectStore(STORE).get('latest'));db.close();return rec}
+function snapshot(){return {template:activeTemplate,fields:getFields(),savedAt:new Date().toISOString()}}
+$('#saveData').addEventListener('click',async()=>{const pw=$('#vaultPassword').value;if(pw.length<10){setStatus('#vaultStatus','Задайте пароль длиной не менее 10 символов.');return}try{await putRecord(await encryptRecord(snapshot(),pw));setStatus('#vaultStatus','Данные зашифрованы и сохранены в этом браузере.','ok')}catch(e){setStatus('#vaultStatus','Не удалось сохранить: '+e.message,'error')}});
+$('#loadData').addEventListener('click',async()=>{const pw=$('#vaultPassword').value;if(!pw){setStatus('#vaultStatus','Введите пароль хранилища.');return}try{const rec=await getRecord();if(!rec)throw new Error('Локальная запись не найдена');const data=await decryptRecord(rec,pw);document.querySelector(`input[name="template"][value="${data.template}"]`).checked=true;renderFields();Object.entries(data.fields||{}).forEach(([k,v])=>setField(k,v));setStatus('#vaultStatus','Сохранённая карточка открыта.','ok')}catch(e){setStatus('#vaultStatus','Не удалось открыть запись. Проверьте пароль или резервную копию.','error')}});
+function downloadJSON(obj,name){const blob=new Blob([JSON.stringify(obj)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+$('#backupOut').addEventListener('click',async()=>{try{const rec=await getRecord();if(!rec)throw new Error('Сначала сохраните карточку');downloadJSON({format:'realty-vault-backup-v1',record:rec},'Резервная_копия_договора.json');setStatus('#vaultStatus','Экспортирована зашифрованная резервная копия.','ok')}catch(e){setStatus('#vaultStatus',e.message)}});
+$('#backupIn').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const obj=JSON.parse(await file.text());if(obj.format!=='realty-vault-backup-v1'||!obj.record?.cipher)throw new Error('Файл не похож на резервную копию этого приложения');const pw=$('#vaultPassword').value;if(pw.length<10)throw new Error('Введите пароль копии (не менее 10 символов)');await decryptRecord(obj.record,pw);await putRecord(obj.record);setStatus('#vaultStatus','Копия проверена и импортирована. Нажмите «Открыть сохранённое».','ok')}catch(err){setStatus('#vaultStatus','Импорт не выполнен: '+err.message,'error')}e.target.value=''});
+if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>$('#swState').textContent='Офлайн-кэш подключён').catch(()=>$('#swState').textContent='Офлайн-кэш не подключён'))}

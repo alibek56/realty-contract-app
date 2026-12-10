@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142d4e"><meta name="description" content="Локальный помощник подготовки договоров купли-продажи недвижимости">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png"><link rel="stylesheet" href="style.css">
+  <title>Договор недвижимости — локальный помощник</title>
+</head>
+<body>
+<header class="top"><div class="brand"><div class="mark">Д</div><div><strong>Договор недвижимости</strong><small>локальный помощник · РФ</small></div></div><span class="offline"><i></i> локально по умолчанию</span></header>
+<main>
+  <section class="intro"><p class="eyebrow">РАБОТА С ДОГОВОРОМ</p><h1>Подготовьте договор<br>по своему шаблону</h1><p class="muted">Заполните сведения, проверьте каждое значение и создайте документ Word. Данные остаются в браузере на этом устройстве.</p></section>
+  <section class="panel">
+    <div class="stephead"><span class="step">1</span><div><h2>Выберите шаблон</h2><p>Используются два загруженных вами исходных договора.</p></div></div>
+    <div class="template-choice"><label class="choice"><input type="radio" name="template" value="cash" checked><span><b>Наличный расчёт</b><small>Договор купли-продажи · 2 страницы</small></span></label><label class="choice"><input type="radio" name="template" value="domclick"><span><b>Ипотека через Домклик</b><small>Шаблон из 3 страниц · Сбербанк</small></span></label></div>
+  </section>
+  <section class="panel">
+    <div class="stephead"><span class="step">2</span><div><h2>Внесите сведения</h2><p>Поля сгруппированы по сторонам и объекту недвижимости. Пустые значения не будут придуманы.</p></div></div>
+    <div id="formFields"></div>
+  </section>
+  <section class="panel">
+    <div class="stephead"><span class="step">3</span><div><h2>Помощник извлечения текста</h2><p>Выберите фото из галереи или сделайте снимок. Приложение распознает текст локально и автоматически заполнит однозначно найденные поля; сомнительные значения оставит для проверки.</p></div></div>
+    <div class="notice"><b>Обычный режим обрабатывает фото в браузере на этом устройстве.</b> В этом режиме фото не отправляется на сервер. Улучшенный облачный режим отдельно отправляет фотографию через Netlify в Yandex Cloud — только после установки галочки согласия ниже. Для первого запуска локального OCR требуется интернет для загрузки движка и русской модели.</div>
+    <label class="field"><span>Кому принадлежат данные на фотографии?</span><select id="ocrRole"><option value="seller">Продавец</option><option value="buyer">Покупатель</option><option value="representative">Представитель продавца</option><option value="property">Объект / ЕГРН</option></select></label>
+    <div class="actions upload-actions"><button class="secondary" type="button" id="chooseGallery">Выбрать из галереи</button><button class="secondary" type="button" id="chooseCamera">Сфотографировать</button></div><input id="ocrImage" type="file" accept="image/*" hidden><input id="ocrCamera" type="file" accept="image/*" capture="environment" hidden>
+    <div id="ocrProgress" class="ocrprogress" role="status" aria-live="polite"></div>
+    <div class="cloud-ocr-box">
+      <label class="confirm cloud-consent"><input type="checkbox" id="cloudConsent"><span><b>Разрешаю улучшенное распознавание через Yandex Cloud.</b> Фотография документа будет передана стороннему сервису для распознавания. Используйте этот режим только если согласны с обработкой данных по условиям провайдера.</span></label>
+      <button class="secondary" type="button" id="cloudOcr">Улучшенное распознавание</button>
+      <p class="muted smallnote">Облачный режим заработает после настройки секретных ключей в Нетлифай. Без согласия фотография не отправляется.</p>
+    </div>
+    <label class="field"><span>Распознанный текст (можно исправить вручную)</span><textarea id="ocrText" rows="6" placeholder="После распознавания текст появится здесь…"></textarea></label>
+    <button class="secondary" id="scanText">Найти возможные значения</button>
+    <div id="candidates" class="candidates"></div>
+    <p class="muted smallnote">Даже качественный OCR может ошибаться. Автоматически внесённые данные обязательно сверьте с оригиналом; сомнительные поля не заполняются автоматически.</p>
+  </section>
+  <section class="panel">
+    <div class="stephead"><span class="step">4</span><div><h2>Сохранение и документ</h2><p>Карточка сделки хранится в зашифрованном локальном хранилище.</p></div></div>
+    <div class="vault"><label class="field"><span>Пароль для локального хранилища</span><input id="vaultPassword" type="password" autocomplete="new-password" placeholder="Не менее 10 символов"></label><div class="actions"><button class="secondary" id="saveData">Зашифровать и сохранить</button><button class="secondary" id="loadData">Открыть сохранённое</button></div><div class="actions"><button class="textbutton" id="backupOut">Экспорт зашифрованной копии</button><label class="filebutton">Импорт копии<input id="backupIn" type="file" accept=".json,application/json"></label></div><p id="vaultStatus" class="status" aria-live="polite"></p></div>
+    <label class="confirm"><input type="checkbox" id="reviewConfirm"><span>Я проверил(а) внесённые данные, стороны, реквизиты объекта и незаполненные поля. Я понимаю, что приложение не проверяет юридическую действительность сведений.</span></label>
+    <button class="primary" id="makeDoc">Создать заполненный договор Word (.docx)</button>
+    <p id="docStatus" class="status" aria-live="polite"></p>
+    <div class="notice subtle"><b>PDF:</b> на iPhone откройте готовый DOCX в Microsoft Word или Pages и используйте «Экспорт» / «Отправить копию» → PDF. Прямое создание PDF в приложении пока не поддерживается.</div>
+  </section>
+  <section class="panel warning-panel"><h2>Важные ограничения</h2><ul><li>OCR фотографии выполняется в браузере с помощью Tesseract.js. При первом запуске нужны интернет и загрузка OCR-движка с русской языковой моделью; сама фотография обрабатывается в браузере и не отправляется на Netlify. Полная офлайн-работа OCR не гарантируется.</li><li>Локальное распознавание выполняется на устройстве. Облачное распознавание отправляет выбранную фотографию в Yandex Cloud только после отдельного согласия; условия обработки и хранения данных определяются провайдером.</li><li>Шифрование браузерного хранилища не проходило независимый аудит. Пароль нельзя восстановить.</li><li>Не очищайте данные Safari без предварительного экспорта резервной копии.</li><li>Перед подписанием проверьте договор с юристом/специалистом по сделкам. Автоматическая юридическая проверка не выполняется.</li></ul></section>
+  <footer><span>Версия 1.3 · локальный и облачный OCR</span><span id="swState">Проверка офлайн-режима…</span></footer>
+</main>
+<script src="js/jszip.min.js"></script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" crossorigin="anonymous"></script><script src="app.js"></script>
+</body></html>
