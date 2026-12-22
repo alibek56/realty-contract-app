@@ -221,7 +221,16 @@ if(!name){
     }
    }
   }
-  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
+  // Страница со штампом регистрации: берём только адрес.
+  // Строка «ОТДЕЛОМ УФМС…» на этой странице относится к штампу регистрации,
+  // а не к полю «Кем выдан паспорт». Это поле заполняется со страницы
+  // паспортных данных (когда адрес регистрации не найден).
+  if(address && address.length>8){
+   const issuerKey=prefix+'passport_issuer';
+   const issuerIndex=found.findIndex(x=>x.key===issuerKey);
+   if(issuerIndex>=0)found.splice(issuerIndex,1);
+   add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
+  }
  }
 
  if(role==='property'){
@@ -291,6 +300,49 @@ async function runOcr(file){
  const second=await worker.recognize(binary);
  return Number(second.data&&second.data.confidence||0)>Number(first.data&&first.data.confidence||0)?second:first;
 }
+async function handleOcrFiles(files){
+ const selected=files.filter(Boolean);
+ if(!selected.length)return;
+ if(selected.some(f=>!f.type.startsWith('image/'))){setStatus('#ocrProgress','Выберите только файлы изображений.','error');return}
+ if(selected.some(f=>f.size>18*1024*1024)){setStatus('#ocrProgress','Одна из фотографий слишком большая. Максимум — 18 МБ на фото.','error');return}
+ const button=$('#scanText');button.disabled=true;$('#candidates').replaceChildren();
+ const role=$('#ocrRole').value, allCandidates=[], allTexts=[];
+ try{
+  for(let i=0;i<selected.length;i++){
+   setStatus('#ocrProgress',`Распознаём фотографию ${i+1} из ${selected.length}…`);
+   const result=await runOcr(selected[i]);
+   const text=cleanOcrText(result.data&&result.data.text||'');
+   allTexts.push(`ФОТО ${i+1}\n${text}`);
+   if(!text)continue;
+   let candidates=parseCandidates(text,role);
+   if(i===0)candidates=candidates.filter(c=>c.key.endsWith('_reg_address'));
+   else candidates=candidates.filter(c=>!c.key.endsWith('_reg_address'));
+   for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
+  }
+  $('#ocrText').value=allTexts.join('\n\n');
+  renderCandidateList(allCandidates,role,!!allTexts.join('').trim());
+  setStatus('#ocrProgress',`Обработано фотографий: ${selected.length}. Фото 1 — регистрация; фото 2 и далее — паспортные данные. Проверьте результат.`,'ok');
+ }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось обработать фотографии: '+(err.message||'ошибка OCR'),'error')}
+ finally{button.disabled=false}
+}
+function renderCandidateList(list,role,hasText=true){
+ const root=$('#candidates');root.replaceChildren();
+ if(!hasText){root.textContent='Текст на фотографиях не распознан. Попробуйте снять документы ровно и без бликов.';return}
+ if(!list.length){root.textContent='Подходящие поля на выбранных фотографиях не найдены. Проверьте распознанный текст.';return}
+ let inserted=0;
+ list.forEach(c=>{
+  const didInsert=c.confidence==='high'&&setFieldIfEmpty(c.key,c.value);if(didInsert)inserted++;
+  const label=document.createElement('label');label.className='candidate';
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=!didInsert;
+  const body=document.createElement('span');const b=document.createElement('b');b.textContent=c.label+(didInsert?' · внесено в поле':'');
+  const small=document.createElement('small');small.textContent=c.value+(c.confidence==='medium'?' · требуется ручная проверка':'');body.append(b,small);label.append(cb,body);root.append(label);label._candidate=c;
+ });
+ const btn=document.createElement('button');btn.className='secondary';btn.textContent='Подставить отмеченные значения';btn.addEventListener('click',()=>{
+  let count=0;root.querySelectorAll('.candidate').forEach(el=>{if(el.querySelector('input').checked&&setFieldIfEmpty(el._candidate.key,el._candidate.value))count++});
+  setStatus('#ocrProgress',count?`Дополнительно внесено значений: ${count}. Проверьте все поля по оригиналу.`:'Новые значения не внесены: поля уже заполнены или ничего не выбрано.','ok');
+ });root.append(btn);
+ setStatus('#ocrProgress',`Найдено значений: ${list.length}. Автоматически внесено: ${inserted}.`,'ok');
+}
 async function handleOcrFile(file){
  if(!file)return;window.__lastOcrFile=file;$('#candidates').replaceChildren();
  if(!file.type.startsWith('image/')){setStatus('#ocrProgress','Выберите файл изображения.','error');return}
@@ -303,7 +355,12 @@ async function handleOcrFile(file){
  finally{button.disabled=false}
 }
 $('#chooseGallery').addEventListener('click',()=>$('#ocrImage').click());$('#chooseCamera').addEventListener('click',()=>$('#ocrCamera').click());
-$('#ocrImage').addEventListener('change',e=>{handleOcrFile(e.target.files&&e.target.files[0]);e.target.value=''});
+$('#ocrImage').addEventListener('change',e=>{
+ const files=Array.from(e.target.files||[]);
+ if(files.length>1)handleOcrFiles(files);
+ else handleOcrFile(files[0]);
+ e.target.value='';
+});
 $('#ocrCamera').addEventListener('change',e=>{handleOcrFile(e.target.files&&e.target.files[0]);e.target.value=''});
 function blobAsBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Не удалось подготовить фотографию'));reader.readAsDataURL(blob)})}
 function canvasBlob(canvas,type='image/jpeg',quality=.9){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Не удалось подготовить изображение для отправки')),type,quality))}
