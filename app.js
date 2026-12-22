@@ -65,12 +65,27 @@ function parseCandidates(text,role){
 
  if(['seller','buyer','representative'].includes(role)){
   const surname=labelledValue(lines,/^(?:фамилия)\s*[:№-]?\s*/i);
-  const name=labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i);
   const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
-  const parts=[surname,name,patronymic].map(tidyPerson).filter(Boolean);
+  let name=labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i);
 
-  if(parts.length===3 && parts.every(x=>x.length>1)){
-   add('Фамилия, имя, отчество',prefix+'name',parts.join(' '),'high');
+  // Если подписи «Имя» нет, ищем имя между фамилией и отчеством.
+  if(!name){
+   const si=lines.findIndex(x=>/^фамилия\b/i.test(x));
+   const pi=lines.findIndex(x=>/^отчество\b/i.test(x));
+   if(si>=0 && pi>si){
+    for(let i=si+1;i<pi;i++){
+     const candidate=tidyPerson(lines[i]);
+     if(candidate.length>1 && candidate.split(' ').length===1){
+      name=candidate;
+      break;
+     }
+    }
+   }
+  }
+
+  const parts=[surname,name,patronymic].map(tidyPerson);
+  if(parts.every(x=>x.length>1)){
+   add('Фамилия, имя, отчество',prefix+'name',parts.join(' '));
   }else{
    const fio=tidyPerson(labelledValue(lines,/^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
    if(fio.split(' ').length===3 && fio.length>8){
@@ -78,10 +93,32 @@ function parseCandidates(text,role){
    }
   }
 
-  let m=all.match(/(?:дата\s+рождения|родил(?:ся|ась))\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
-  if(m)add('Дата рождения',prefix+'dob',m[1].replace(/[\-/]/g,'.'));
+  // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
+  let dob='';
+  let mrz=all.match(/RUS(\d{6})[0-9][MF<]/i);
+  if(mrz){
+   const d=mrz[1], yy=Number(d.slice(0,2));
+   const year=yy>26?1900+yy:2000+yy;
+   dob=d.slice(4,6)+'.'+d.slice(2,4)+'.'+year;
+  }
 
-  m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
+  // Если MRZ не распозналась, ищем дату после пола или подписи о рождении.
+  if(!dob){
+   let m=all.match(/(?:дата\s+рождения|родил(?:ся|ась))\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+   if(m)dob=m[1].replace(/[\-/]/g,'.');
+  }
+  if(!dob){
+   const genderIndex=lines.findIndex(x=>/^(?:муж\.?|жен\.?)$/i.test(x));
+   if(genderIndex>=0){
+    for(let i=genderIndex+1;i<Math.min(lines.length,genderIndex+7);i++){
+     const m=lines[i].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);
+     if(m){dob=m[1].replace(/[\-/]/g,'.');break}
+    }
+   }
+  }
+  if(dob)add('Дата рождения',prefix+'dob',dob);
+
+  let m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
   if(!m)m=all.match(/серия\s*(\d{2}\s?\d{2})\s*(?:номер|№)\s*(\d{6})/i);
   if(!m)m=all.match(/(?:^|\n)\s*(\d{2})\s?(\d{2})\s+(\d{6})(?:\s|$)/);
 
@@ -107,8 +144,17 @@ function parseCandidates(text,role){
   m=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
   if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
 
-  const issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
-  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer,'medium');
+  // Орган выдачи: сначала ищем стандартную подпись.
+  let issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
+
+  // На паспорте РФ название органа часто находится вверху без подписи.
+  if(!issuer){
+   const issueIndex=lines.findIndex(x=>/дата\s+выдачи/i.test(x));
+   const topLines=lines.slice(0,issueIndex>=0?issueIndex:10);
+   issuer=topLines.filter(x=>/(?:УМВД|МВД|РОССИИ|ОБЛАСТИ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ)/i.test(x)).join(' ');
+   issuer=issuer.replace(/\s+/g,' ').trim();
+  }
+  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
   const address=labelledValue(lines,/^(?:зарегистрирован(?:а)?\s+по\s+адресу|адрес\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i);
   if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,'medium');
