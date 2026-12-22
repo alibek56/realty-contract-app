@@ -64,23 +64,34 @@ function parseCandidates(text,role){
  const prefix=role==='property'?'':role+'_';
 
  if(['seller','buyer','representative'].includes(role)){
-  const surname=labelledValue(lines,/^(?:фамилия)\s*[:№-]?\s*/i);
-  const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
-  let name=labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i);
+  let surname=tidyPerson(labelledValue(lines,/^(?:фамилия)\s*[:№-]?\s*/i));
+const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
+let name=tidyPerson(labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i));
 
-  // Если подписи «Имя» нет, ищем имя между фамилией и отчеством.
-  if(!name){
-   const si=lines.findIndex(x=>/^фамилия\b/i.test(x));
-   const pi=lines.findIndex(x=>/^отчество\b/i.test(x));
-   if(si>=0 && pi>si){
-    const inlineSurname=lines[si].replace(/^фамилия\s*[:№-]?\s*/i,'').trim();
-    const start=inlineSurname?si+1:si+2;
-    const candidates=lines.slice(start,pi)
-     .map(tidyPerson)
-     .filter(x=>x.length>1 && x.split(' ').length===1 && x!==tidyPerson(surname));
-    if(candidates.length)name=candidates[0];
-   }
+if(surname.split(' ').length>=2){
+ const words=surname.split(' ');
+ surname=words[0];
+ if(!name)name=words.slice(1).join(' ');
+}
+
+if(!name){
+ const si=lines.findIndex(x=>/^фамилия\b/i.test(x));
+ const pi=lines.findIndex(x=>/^отчество\b/i.test(x));
+ if(si>=0 && pi>si){
+  const next=tidyPerson(lines[si+1]||'');
+  const words=next.split(' ').filter(Boolean);
+  if(words.length>=2 && words[0]===surname){
+   name=words.slice(1).join(' ');
+  }else{
+   const inline=tidyPerson(lines[si].replace(/^фамилия\s*[:№-]?\s*/i,''));
+   const start=inline?si+1:si+2;
+   const candidates=lines.slice(start,pi)
+    .map(tidyPerson)
+    .filter(x=>x.length>1 && x!==surname);
+   if(candidates.length)name=candidates[0].split(' ')[0];
   }
+ }
+}
   const parts=[surname,name,patronymic].map(tidyPerson);
   if(parts.every(x=>x.length>1)){
    add('Фамилия, имя, отчество',prefix+'name',parts.join(' '));
