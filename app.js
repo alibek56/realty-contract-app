@@ -53,44 +53,94 @@ function labelledValue(lines, labelRe, stopRe){
  return '';
 }
 function parseCandidates(text,role){
- const lines=linesOf(text), all=lines.join('\n'), found=[];
- const add=(label,key,value,confidence='high')=>{if(value)found.push({label,key,value:String(value).trim(),confidence})};
- const prefix=role==='property'?'':role+'_';
- if(role==='seller'||role==='buyer'||role==='representative'){
-  const surname=labelledValue(lines,/^(?:фамилия|фамил[ия])\s*[:№-]?\s*/i);
-  const name=labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i);
-  const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
-  const full=[surname,name,patronymic].map(tidyPerson).filter(Boolean);
-  if(full.length===3 && full.every(x=>x.length>1)) add('Фамилия, имя, отчество',prefix+'name',full.join(' '),'high');
-  else {
-   const fioLine=labelledValue(lines,/^(?:ф\.\s*и\.\s*о\.|фио|фамилия\s+имя\s+отчество)\s*[:№-]?\s*/i);
-   const fio=tidyPerson(fioLine);
-   if(fio.split(' ').length===3 && fio.length>8)add('Фамилия, имя, отчество',prefix+'name',fio,'medium');
-  }
-  let m=all.match(/(?:дата\s+рождения|родил(?:ся|ась))\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
-  if(!m){m=all.match(/(?:^|\n)\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})\s*(?=года\s+рождения)/i)}
-  if(m)add('Дата рождения',prefix+'dob',m[1].replace(/[\-/]/g,'.'),'high');
-  m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт\s*(?:серия)?|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
-  if(!m)m=all.match(/серия\s*(\d{2}\s?\d{2})\s*(?:номер|№)\s*(\d{6})/i);
-  if(!m)m=all.match(/(?:^|\n)\s*(\d{2})\s?(\d{2})\s+(\d{6})(?:\s|$)/);
-  if(m){const series=m.length===4?m[1]+' '+m[2]:m[1];const number=m.length===4?m[3]:m[2];add('Серия паспорта',prefix+'passport_series',series.replace(/\s+/g,' '),'high');add('Номер паспорта',prefix+'passport_number',number,'high')}
-  m=all.match(/(?:дата\s+выдачи)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
-  if(!m){const issueAt=lines.findIndex(x=>/(?:паспорт\s+)?выдан|кем\s+выдан/i.test(x));if(issueAt>=0){for(let j=issueAt;j<Math.min(lines.length,issueAt+6);j++){const dm=lines[j].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);if(dm){m=dm;break}}}}
-  if(m)add('Дата выдачи паспорта',prefix+'passport_date',m[1].replace(/[\-/]/g,'.'),'high');
-  m=all.match(/(?:код\s+подразделения)\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
-  if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''),'high');
-  const issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
-  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer,'medium');
-  const address=labelledValue(lines,/^(?:зарегистрирован(?:а)?\s+по\s+адресу|адрес\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i);
-  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,'medium');
- }
- if(role==='property'){
-  let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{6,}:\d+)/i);if(m)add('Кадастровый номер','cadastral_number',m[1],'high');
-  m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'medium');
-  const addr=labelledValue(lines,/^(?:адрес\s+объекта|адрес\s+недвижимости|местоположение)\s*[:№-]?\s*/i);
-  if(addr && addr.length>8)add('Адрес объекта','property_address',addr,'medium');
- }
- return found;
+ const lines=linesOf(text), all=lines.join('\n'), found=[];
+ const hasField=key=>!!formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]');
+ const add=(label,key,value,confidence='high')=>{
+  value=String(value||'').replace(/\s+/g,' ').trim();
+  if(value && hasField(key) && !found.some(x=>x.key===key)){
+   found.push({label,key,value,confidence});
+  }
+ };
+ const prefix=role==='property'?'':role+'_';
+
+ if(['seller','buyer','representative'].includes(role)){
+  const surname=labelledValue(lines,/^(?:фамилия)\s*[:№-]?\s*/i);
+  const name=labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i);
+  const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
+  const parts=[surname,name,patronymic].map(tidyPerson).filter(Boolean);
+
+  if(parts.length===3 && parts.every(x=>x.length>1)){
+   add('Фамилия, имя, отчество',prefix+'name',parts.join(' '),'high');
+  }else{
+   const fio=tidyPerson(labelledValue(lines,/^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
+   if(fio.split(' ').length===3 && fio.length>8){
+    add('Фамилия, имя, отчество',prefix+'name',fio,'medium');
+   }
+  }
+
+  let m=all.match(/(?:дата\s+рождения|родил(?:ся|ась))\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+  if(m)add('Дата рождения',prefix+'dob',m[1].replace(/[\-/]/g,'.'));
+
+  m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
+  if(!m)m=all.match(/серия\s*(\d{2}\s?\d{2})\s*(?:номер|№)\s*(\d{6})/i);
+  if(!m)m=all.match(/(?:^|\n)\s*(\d{2})\s?(\d{2})\s+(\d{6})(?:\s|$)/);
+
+  if(m){
+   const series=m.length===4?m[1]+' '+m[2]:m[1];
+   const number=m.length===4?m[3]:m[2];
+   add('Серия паспорта',prefix+'passport_series',series);
+   add('Номер паспорта',prefix+'passport_number',number);
+  }
+
+  m=all.match(/(?:дата\s+выдачи)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+  if(!m){
+   const i=lines.findIndex(x=>/(?:паспорт\s+)?выдан|кем\s+выдан/i.test(x));
+   if(i>=0){
+    for(let j=i;j<Math.min(lines.length,i+6);j++){
+     const dm=lines[j].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);
+     if(dm){m=dm;break}
+    }
+   }
+  }
+  if(m)add('Дата выдачи паспорта',prefix+'passport_date',m[1].replace(/[\-/]/g,'.'));
+
+  m=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
+  if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
+
+  const issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
+  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer,'medium');
+
+  const address=labelledValue(lines,/^(?:зарегистрирован(?:а)?\s+по\s+адресу|адрес\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i);
+  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,'medium');
+ }
+
+ if(role==='property'){
+  let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{6,}:\d+)/i);
+  if(m)add('Кадастровый номер','cadastral_number',m[1]);
+
+  m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);
+  if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'medium');
+
+  m=all.match(/(?:этаж|расположена?\s+на\s+\d+\s+этаже)\s*[:№-]?\s*(\d{1,3})/i);
+  if(m)add('Этаж','property_floor',m[1],'medium');
+
+  const addr=labelledValue(lines,/^(?:адрес\s+объекта|адрес\s+недвижимости|адрес\s+квартиры|местоположение)\s*[:№-]?\s*/i);
+  if(addr && addr.length>8)add('Адрес объекта','property_address',addr,'medium');
+
+  const basis=labelledValue(lines,/^(?:основание\s+права|документ[- ]основание|правоустанавливающий\s+документ)\s*[:№-]?\s*/i);
+  if(basis && basis.length>5)add('Основание права собственности','ownership_basis',basis,'medium');
+
+  m=all.match(/(?:дата\s+регистрации\s+права|зарегистрировано\s*[:№-]?)\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+  if(m)add('Дата регистрации права','ownership_reg_date',m[1].replace(/[\-/]/g,'.'),'medium');
+
+  m=all.match(/(?:номер\s+записи|номер\s+регистрации|запись\s+регистрации)\s*[:№-]?\s*(\d{5,})/i);
+  if(m)add('Номер записи регистрации','ownership_reg_number',m[1],'medium');
+
+  const enc=labelledValue(lines,/^(?:ограничения|обременения|ограничения\s+и\s+обременения)\s*[:№-]?\s*/i);
+  if(enc && enc.length>2)add('Ограничения / обременения','encumbrances',enc,'medium');
+ }
+
+ return found;
 }
 function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
 function showCandidates(text,role){
