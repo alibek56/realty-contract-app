@@ -31,7 +31,7 @@ function setField(key,value){const input=formRoot.querySelector(`[data-key="${CS
 function setStatus(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status '+kind}
 const xmlEscape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/\r?\n/g,' ');
 async function createDoc(){if(!$('#reviewConfirm').checked){setStatus('#docStatus','Сначала отметьте подтверждение проверки данных.');return}if(!window.JSZip){setStatus('#docStatus','Не загрузилась библиотека создания DOCX.');return}
- const fields=getFields();const path=activeTemplate==='cash'?'templates/cash_template.docx':'templates/domclick_template.docx';
+ const fields=getFields();const path=activeTemplate==='cash'?'cash_template.docx':'domclick_template.docx';
  try{const response=await fetch(path);if(!response.ok)throw new Error('Не удалось открыть локальный шаблон');const zip=await JSZip.loadAsync(await response.arrayBuffer());const file=zip.file('word/document.xml');if(!file)throw new Error('В шаблоне не найден основной текст Word');let xml=await file.async('string');let missing=[];xml=xml.replace(/\{\{([a-z0-9_]+)\}\}/g,(_,key)=>{const v=(fields[key]||'').trim();if(!v)missing.push(key);return xmlEscape(v||'________________')});zip.file('word/document.xml',xml);const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=activeTemplate==='cash'?'Договор_купли-продажи_наличный.docx':'Договор_купли-продажи_Домклик.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);setStatus('#docStatus',`Файл Word подготовлен. ${missing.length?`Пустых полей оставлено подчёркиваниями: ${missing.length}. Проверьте документ целиком.`:'Все поля шаблона заполнены.'}`,'ok')}
  catch(e){setStatus('#docStatus','Ошибка создания DOCX: '+e.message,'error')}
 }
@@ -165,8 +165,24 @@ if(!name){
   }
   if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
-  const address=labelledValue(lines,/^(?:зарегистрирован(?:а)?\s+по\s+адресу|адрес\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i);
-  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,'medium');
+  // Адрес регистрации в паспорте может быть оформлен как «Зарегистрирован ... по адресу:»
+  // либо как отдельная подпись «Место жительства» с адресом на следующей строке.
+  let address='', addressConfidence='medium';
+  for(let i=0;i<lines.length && !address;i++){
+   const line=lines[i];
+   let m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.+)$/i);
+   if(m){ address=m[1].trim(); if(/по\s+адресу|адрес(?:\s+места)?\s+регистрации/i.test(m[0])) addressConfidence='high'; }
+   else {
+    m=line.match(/^зарегистрирован(?:а)?\s*[:№-]?\s*(.+)$/i);
+    if(m){
+     const tail=m[1].replace(/^\d{2}[.\-/]\d{2}[.\-/]\d{4}(?:\s*г\.?)?\s*/i,'').trim();
+     if(tail && !/^по\s+адресу\b/i.test(tail)) address=tail.replace(/^по\s+адресу\s*[:№-]?\s*/i,'').trim();
+     else if(!tail && lines[i+1]) address=lines[i+1].trim();
+    }
+   }
+   if(address.length<8) address='';
+  }
+  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
  }
 
  if(role==='property'){
