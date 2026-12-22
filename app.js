@@ -192,6 +192,35 @@ if(!name){
    }
    if(address.length<8) address='';
   }
+
+  // Паспортный штамп о регистрации часто распознаётся без слов
+  // «Зарегистрирован по адресу»: дата, регион, город, улица, дом/квартира.
+  // Например: «07 Сентября 2011г. / ОРЕНБУРГСКАЯ ОБЛ. / ГОР. ОРЕНБУРГ /
+  // ТУРКЕСТАНСКАЯ УЛ. / 3 Корп: — Кв: 16 / ОТДЕЛОМ УФМС РОССИИ».
+  if(!address){
+   const isDateLine = x => /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x)
+     || /^(?:от\s+)?\d{2}[.\-/]\d{2}[.\-/]\d{4}(?:\s*г\.?)?$/i.test(x);
+   const isRegion = x => /(?:обл\.?|область|край|республик|автономн)/i.test(x);
+   const isCity = x => /(?:^|[\s:,.])(?:гор\.?|г\.|город)\s*[А-ЯЁ]/i.test(x);
+   const isStreet = x => /(?:^|\s)(?:ул|пр|пер)\.?\s*$|улица|проспект|переулок|бульвар|шоссе|набережная/i.test(x);
+   const isIssuer = x => /(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ МВД|МВД РОССИИ|РОССИИ ПО)/i.test(x);
+   for(let i=0;i<lines.length && !address;i++){
+    if(!isDateLine(lines[i])) continue;
+    const block=[];
+    for(let j=i+1;j<Math.min(lines.length,i+9);j++){
+     const x=lines[j];
+     if(isIssuer(x) || /^(?:код\s+подразделения|дата\s+выдачи)/i.test(x)) break;
+     if(isDateLine(x)) break;
+     block.push(x);
+    }
+    const hasRegion=block.some(isRegion), hasCity=block.some(isCity), hasStreet=block.some(isStreet);
+    if(hasRegion && hasCity && hasStreet){
+     address=block.join(' ').replace(/^[:;,\s]+/,'').replace(/\s+/g,' ').trim();
+     address=address.replace(/\s*[:;,]\s*/g, ', ').replace(/,\s*,+/g, ',').replace(/\s+/g,' ');
+     addressConfidence='high';
+    }
+   }
+  }
   if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
  }
 
