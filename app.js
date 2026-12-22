@@ -73,16 +73,14 @@ function parseCandidates(text,role){
    const si=lines.findIndex(x=>/^фамилия\b/i.test(x));
    const pi=lines.findIndex(x=>/^отчество\b/i.test(x));
    if(si>=0 && pi>si){
-    for(let i=si+2;i<pi;i++){
-     const candidate=tidyPerson(lines[i]);
-     if(candidate.length>1 && candidate.split(' ').length===1){
-      name=candidate;
-      break;
-     }
-    }
+    const inlineSurname=lines[si].replace(/^фамилия\s*[:№-]?\s*/i,'').trim();
+    const start=inlineSurname?si+1:si+2;
+    const candidates=lines.slice(start,pi)
+     .map(tidyPerson)
+     .filter(x=>x.length>1 && x.split(' ').length===1 && x!==tidyPerson(surname));
+    if(candidates.length)name=candidates[0];
    }
   }
-
   const parts=[surname,name,patronymic].map(tidyPerson);
   if(parts.every(x=>x.length>1)){
    add('Фамилия, имя, отчество',prefix+'name',parts.join(' '));
