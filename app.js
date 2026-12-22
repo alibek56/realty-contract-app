@@ -31,7 +31,7 @@ function setField(key,value){const input=formRoot.querySelector(`[data-key="${CS
 function setStatus(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status '+kind}
 const xmlEscape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/\r?\n/g,' ');
 async function createDoc(){if(!$('#reviewConfirm').checked){setStatus('#docStatus','Сначала отметьте подтверждение проверки данных.');return}if(!window.JSZip){setStatus('#docStatus','Не загрузилась библиотека создания DOCX.');return}
- const fields=getFields();const path=activeTemplate==='cash'?'cash_template.docx':'domclick_template.docx';
+ const fields=getFields();const path=activeTemplate==='cash'?'templates/cash_template.docx':'templates/domclick_template.docx';
  try{const response=await fetch(path);if(!response.ok)throw new Error('Не удалось открыть локальный шаблон');const zip=await JSZip.loadAsync(await response.arrayBuffer());const file=zip.file('word/document.xml');if(!file)throw new Error('В шаблоне не найден основной текст Word');let xml=await file.async('string');let missing=[];xml=xml.replace(/\{\{([a-z0-9_]+)\}\}/g,(_,key)=>{const v=(fields[key]||'').trim();if(!v)missing.push(key);return xmlEscape(v||'________________')});zip.file('word/document.xml',xml);const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=activeTemplate==='cash'?'Договор_купли-продажи_наличный.docx':'Договор_купли-продажи_Домклик.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);setStatus('#docStatus',`Файл Word подготовлен. ${missing.length?`Пустых полей оставлено подчёркиваниями: ${missing.length}. Проверьте документ целиком.`:'Все поля шаблона заполнены.'}`,'ok')}
  catch(e){setStatus('#docStatus','Ошибка создания DOCX: '+e.message,'error')}
 }
@@ -53,165 +53,175 @@ function labelledValue(lines, labelRe, stopRe){
  return '';
 }
 function parseCandidates(text,role){
- const lines=linesOf(text), all=lines.join('\n'), found=[];
- const hasField=key=>!!formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]');
- const add=(label,key,value,confidence='high')=>{
-  value=String(value||'').replace(/\s+/g,' ').trim();
-  if(value && hasField(key) && !found.some(x=>x.key===key)){
-   found.push({label,key,value,confidence});
-  }
- };
- const prefix=role==='property'?'':role+'_';
+ const lines=linesOf(text), all=lines.join('\n'), found=[];
+ const hasField=key=>!!formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]');
+ const add=(label,key,value,confidence='high')=>{
+  value=String(value||'').replace(/\s+/g,' ').trim();
+  if(value && hasField(key) && !found.some(x=>x.key===key)){
+   found.push({label,key,value,confidence});
+  }
+ };
+ const prefix=role==='property'?'':role+'_';
 
- if(['seller','buyer','representative'].includes(role)){
-  let surname=tidyPerson(labelledValue(lines,/^(?:фамилия)\s*[:№-]?\s*/i));
+ if(['seller','buyer','representative'].includes(role)){
+  let surname=tidyPerson(labelledValue(lines,/^(?:фамилия)\s*[:№-]?\s*/i));
 const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
 let name=tidyPerson(labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i));
 
 if(surname.split(' ').length>=2){
- const words=surname.split(' ');
- surname=words[0];
- if(!name)name=words.slice(1).join(' ');
+ const words=surname.split(' ');
+ surname=words[0];
+ if(!name)name=words.slice(1).join(' ');
 }
 
 if(!name){
-  const si=lines.findIndex(x=>/^фамилия(?:\s|$)/i.test(x));
-  const pi=lines.findIndex(x=>/^отчество(?:\s|$)/i.test(x));
- if(si>=0 && pi>si){
-  const next=tidyPerson(lines[si+1]||'');
-  const words=next.split(' ').filter(Boolean);
-  if(words.length>=2 && words[0]===surname){
-   name=words.slice(1).join(' ');
-  }else{
-   const inline=tidyPerson(lines[si].replace(/^фамилия\s*[:№-]?\s*/i,''));
-   const start=inline?si+1:si+2;
-   const candidates=lines.slice(start,pi)
-    .map(tidyPerson)
-    .filter(x=>x.length>1 && x!==surname);
-   if(candidates.length)name=candidates[0].split(' ')[0];
-  }
- }
+  const si=lines.findIndex(x=>/^фамилия(?:\s|$)/i.test(x));
+  const pi=lines.findIndex(x=>/^отчество(?:\s|$)/i.test(x));
+ if(si>=0 && pi>si){
+  const next=tidyPerson(lines[si+1]||'');
+  const words=next.split(' ').filter(Boolean);
+  if(words.length>=2 && words[0]===surname){
+   name=words.slice(1).join(' ');
+  }else{
+   const inline=tidyPerson(lines[si].replace(/^фамилия\s*[:№-]?\s*/i,''));
+   const start=inline?si+1:si+2;
+   const candidates=lines.slice(start,pi)
+    .map(tidyPerson)
+    .filter(x=>x.length>1 && x!==surname);
+   if(candidates.length)name=candidates[0].split(' ')[0];
+  }
+ }
 }
-  const parts=[surname,name,patronymic].map(tidyPerson);
-  if(parts.every(x=>x.length>1)){
-   add('Фамилия, имя, отчество',prefix+'name',parts.join(' '));
-  }else{
-   const fio=tidyPerson(labelledValue(lines,/^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
-   if(fio.split(' ').length===3 && fio.length>8){
-    add('Фамилия, имя, отчество',prefix+'name',fio,'medium');
-   }
-  }
+  const parts=[surname,name,patronymic].map(tidyPerson);
+  if(parts.every(x=>x.length>1)){
+   add('Фамилия, имя, отчество',prefix+'name',parts.join(' '));
+  }else{
+   const fio=tidyPerson(labelledValue(lines,/^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
+   if(fio.split(' ').length===3 && fio.length>8){
+    add('Фамилия, имя, отчество',prefix+'name',fio,'medium');
+   }
+  }
 
-  // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
-  let dob='';
-  let mrz=all.match(/RUS(\d{6})[0-9][MF<]/i);
-  if(mrz){
-   const d=mrz[1], yy=Number(d.slice(0,2));
-   const year=yy>26?1900+yy:2000+yy;
-   dob=d.slice(4,6)+'.'+d.slice(2,4)+'.'+year;
-  }
+  // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
+  let dob='';
+  let mrz=all.match(/RUS(\d{6})[0-9][MF<]/i);
+  if(mrz){
+   const d=mrz[1], yy=Number(d.slice(0,2));
+   const year=yy>26?1900+yy:2000+yy;
+   dob=d.slice(4,6)+'.'+d.slice(2,4)+'.'+year;
+  }
 
-  // Если MRZ не распозналась, ищем дату после пола или подписи о рождении.
-  if(!dob){
-   let m=all.match(/(?:дата\s+рождения|родил(?:ся|ась))\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
-   if(m)dob=m[1].replace(/[\-/]/g,'.');
-  }
-  if(!dob){
-   const genderIndex=lines.findIndex(x=>/^(?:муж\.?|жен\.?)$/i.test(x));
-   if(genderIndex>=0){
-    for(let i=genderIndex+1;i<Math.min(lines.length,genderIndex+7);i++){
-     const m=lines[i].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);
-     if(m){dob=m[1].replace(/[\-/]/g,'.');break}
-    }
-   }
-  }
-  if(dob)add('Дата рождения',prefix+'dob',dob);
+  // Если MRZ не распозналась, ищем дату после пола или подписи о рождении.
+  if(!dob){
+   let m=all.match(/(?:дата\s+рождения|родил(?:ся|ась))\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+   if(m)dob=m[1].replace(/[\-/]/g,'.');
+  }
+  if(!dob){
+   const genderIndex=lines.findIndex(x=>/^(?:муж\.?|жен\.?)$/i.test(x));
+   if(genderIndex>=0){
+    for(let i=genderIndex+1;i<Math.min(lines.length,genderIndex+7);i++){
+     const m=lines[i].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);
+     if(m){dob=m[1].replace(/[\-/]/g,'.');break}
+    }
+   }
+  }
+  if(dob)add('Дата рождения',prefix+'dob',dob);
 
-  let m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
-  if(!m)m=all.match(/серия\s*(\d{2}\s?\d{2})\s*(?:номер|№)\s*(\d{6})/i);
-  if(!m)m=all.match(/(?:^|\n)\s*(\d{2})\s?(\d{2})\s+(\d{6})(?:\s|$)/);
+  let m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
+  if(!m)m=all.match(/серия\s*(\d{2}\s?\d{2})\s*(?:номер|№)\s*(\d{6})/i);
+  if(!m)m=all.match(/(?:^|\n)\s*(\d{2})\s?(\d{2})\s+(\d{6})(?:\s|$)/);
 
-  if(m){
-   const series=m.length===4?m[1]+' '+m[2]:m[1];
-   const number=m.length===4?m[3]:m[2];
-   add('Серия паспорта',prefix+'passport_series',series);
-   add('Номер паспорта',prefix+'passport_number',number);
-  }
+  if(m){
+   const series=m.length===4?m[1]+' '+m[2]:m[1];
+   const number=m.length===4?m[3]:m[2];
+   add('Серия паспорта',prefix+'passport_series',series);
+   add('Номер паспорта',prefix+'passport_number',number);
+  }
 
-  m=all.match(/(?:дата\s+выдачи)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
-  if(!m){
-   const i=lines.findIndex(x=>/(?:паспорт\s+)?выдан|кем\s+выдан/i.test(x));
-   if(i>=0){
-    for(let j=i;j<Math.min(lines.length,i+6);j++){
-     const dm=lines[j].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);
-     if(dm){m=dm;break}
-    }
-   }
-  }
-  if(m)add('Дата выдачи паспорта',prefix+'passport_date',m[1].replace(/[\-/]/g,'.'));
+  m=all.match(/(?:дата\s+выдачи)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+  if(!m){
+   const i=lines.findIndex(x=>/(?:паспорт\s+)?выдан|кем\s+выдан/i.test(x));
+   if(i>=0){
+    for(let j=i;j<Math.min(lines.length,i+6);j++){
+     const dm=lines[j].match(/(\d{2}[.\-/]\d{2}[.\-/]\d{4})/);
+     if(dm){m=dm;break}
+    }
+   }
+  }
+  if(m)add('Дата выдачи паспорта',prefix+'passport_date',m[1].replace(/[\-/]/g,'.'));
 
-  m=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
-  if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
+  m=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
+  if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
 
-  // Орган выдачи: сначала ищем стандартную подпись.
-  let issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
+  // Орган выдачи: сначала ищем стандартную подпись.
+  let issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
 
-  // На паспорте РФ название органа часто находится вверху без подписи.
-  if(!issuer){
-   const issueIndex=lines.findIndex(x=>/дата\s+выдачи/i.test(x));
-   const topLines=lines.slice(0,issueIndex>=0?issueIndex:10);
-   issuer=topLines.filter(x=>/(?:УМВД|МВД|РОССИИ|ОБЛАСТИ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ)/i.test(x)).join(' ');
-   issuer=issuer.replace(/\s+/g,' ').trim();
-  }
-  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
+  // На паспорте РФ название органа часто находится вверху без подписи.
+  if(!issuer){
+   const issueIndex=lines.findIndex(x=>/дата\s+выдачи/i.test(x));
+   const topLines=lines.slice(0,issueIndex>=0?issueIndex:10);
+   issuer=topLines.filter(x=>/(?:УМВД|МВД|РОССИИ|ОБЛАСТИ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ)/i.test(x)).join(' ');
+   issuer=issuer.replace(/\s+/g,' ').trim();
+  }
+  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
-  // Адрес регистрации в паспорте может быть оформлен как «Зарегистрирован ... по адресу:»
-  // либо как отдельная подпись «Место жительства» с адресом на следующей строке.
-  let address='', addressConfidence='medium';
-  for(let i=0;i<lines.length && !address;i++){
-   const line=lines[i];
-   let m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.+)$/i);
-   if(m){ address=m[1].trim(); if(/по\s+адресу|адрес(?:\s+места)?\s+регистрации/i.test(m[0])) addressConfidence='high'; }
-   else {
-    m=line.match(/^зарегистрирован(?:а)?\s*[:№-]?\s*(.+)$/i);
-    if(m){
-     const tail=m[1].replace(/^\d{2}[.\-/]\d{2}[.\-/]\d{4}(?:\s*г\.?)?\s*/i,'').trim();
-     if(tail && !/^по\s+адресу\b/i.test(tail)) address=tail.replace(/^по\s+адресу\s*[:№-]?\s*/i,'').trim();
-     else if(!tail && lines[i+1]) address=lines[i+1].trim();
-    }
-   }
-   if(address.length<8) address='';
-  }
-  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
- }
+  // Адрес регистрации: поддерживаем стандартный штамп паспорта,
+  // в том числе «Зарегистрирован 15.06.2016 г. по адресу: ...».
+  let address='', addressConfidence='medium';
+  const cleanAddress = value => String(value||'')
+   .replace(/^\s*(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i,'')
+   .replace(/^\s*от\s+\d{2}[.\-/]\d{2}[.\-/]\d{4}\s*/i,'')
+   .replace(/^\s*\d{2}[.\-/]\d{2}[.\-/]\d{4}(?:\s*г\.?)?\s*/i,'')
+   .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
+  for(let i=0;i<lines.length && !address;i++){
+   const line=lines[i];
+   let m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.*)$/i);
+   if(m){
+    address=cleanAddress(m[1]);
+    addressConfidence=/по\s+адресу|адрес(?:\s+места)?\s+регистрации/i.test(m[0])?'high':'medium';
+    if(!address && lines[i+1]) address=cleanAddress(lines[i+1]);
+   }
+   if(!address){
+    m=line.match(/^зарегистрирован(?:а|о)?\b\s*[:№-]?\s*(.*)$/i);
+    if(m){
+     const tail=cleanAddress(m[1]);
+     if(tail && !/^по\s+адресу\b/i.test(tail)) address=tail;
+     else if(lines[i+1]) address=cleanAddress(lines[i+1]);
+     if(address) addressConfidence='high';
+    }
+   }
+   if(address.length<8) address='';
+  }
+  if(address && address.length>8)add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
+ }
 
- if(role==='property'){
-  let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{6,}:\d+)/i);
-  if(m)add('Кадастровый номер','cadastral_number',m[1]);
+ if(role==='property'){
+  let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{6,}:\d+)/i);
+  if(m)add('Кадастровый номер','cadastral_number',m[1]);
 
-  m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);
-  if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'medium');
+  m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);
+  if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'medium');
 
-  m=all.match(/(?:этаж|расположена?\s+на\s+\d+\s+этаже)\s*[:№-]?\s*(\d{1,3})/i);
-  if(m)add('Этаж','property_floor',m[1],'medium');
+  m=all.match(/(?:этаж|расположена?\s+на\s+\d+\s+этаже)\s*[:№-]?\s*(\d{1,3})/i);
+  if(m)add('Этаж','property_floor',m[1],'medium');
 
-  const addr=labelledValue(lines,/^(?:адрес\s+объекта|адрес\s+недвижимости|адрес\s+квартиры|местоположение)\s*[:№-]?\s*/i);
-  if(addr && addr.length>8)add('Адрес объекта','property_address',addr,'medium');
+  const addr=labelledValue(lines,/^(?:адрес\s+объекта|адрес\s+недвижимости|адрес\s+квартиры|местоположение)\s*[:№-]?\s*/i);
+  if(addr && addr.length>8)add('Адрес объекта','property_address',addr,'medium');
 
-  const basis=labelledValue(lines,/^(?:основание\s+права|документ[- ]основание|правоустанавливающий\s+документ)\s*[:№-]?\s*/i);
-  if(basis && basis.length>5)add('Основание права собственности','ownership_basis',basis,'medium');
+  const basis=labelledValue(lines,/^(?:основание\s+права|документ[- ]основание|правоустанавливающий\s+документ)\s*[:№-]?\s*/i);
+  if(basis && basis.length>5)add('Основание права собственности','ownership_basis',basis,'medium');
 
-  m=all.match(/(?:дата\s+регистрации\s+права|зарегистрировано\s*[:№-]?)\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
-  if(m)add('Дата регистрации права','ownership_reg_date',m[1].replace(/[\-/]/g,'.'),'medium');
+  m=all.match(/(?:дата\s+регистрации\s+права|зарегистрировано\s*[:№-]?)\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);
+  if(m)add('Дата регистрации права','ownership_reg_date',m[1].replace(/[\-/]/g,'.'),'medium');
 
-  m=all.match(/(?:номер\s+записи|номер\s+регистрации|запись\s+регистрации)\s*[:№-]?\s*(\d{5,})/i);
-  if(m)add('Номер записи регистрации','ownership_reg_number',m[1],'medium');
+  m=all.match(/(?:номер\s+записи|номер\s+регистрации|запись\s+регистрации)\s*[:№-]?\s*(\d{5,})/i);
+  if(m)add('Номер записи регистрации','ownership_reg_number',m[1],'medium');
 
-  const enc=labelledValue(lines,/^(?:ограничения|обременения|ограничения\s+и\s+обременения)\s*[:№-]?\s*/i);
-  if(enc && enc.length>2)add('Ограничения / обременения','encumbrances',enc,'medium');
- }
+  const enc=labelledValue(lines,/^(?:ограничения|обременения|ограничения\s+и\s+обременения)\s*[:№-]?\s*/i);
+  if(enc && enc.length>2)add('Ограничения / обременения','encumbrances',enc,'medium');
+ }
 
- return found;
+ return found;
 }
 function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
 function showCandidates(text,role){

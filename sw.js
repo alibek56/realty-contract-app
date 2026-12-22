@@ -1,4 +1,4 @@
-const CACHE='realty-contract-hybrid-v4-cloud-ocr';
+const CACHE='realty-contract-hybrid-v5-address-fix';
 const FILES=['./','./index.html','./style.css','./app.js','./manifest.webmanifest','./js/jszip.min.js','./templates/cash_template.docx','./templates/domclick_template.docx','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
