@@ -75,8 +75,8 @@ if(surname.split(' ').length>=2){
 }
 
 if(!name){
- const si=lines.findIndex(x=>/^фамилия\b/i.test(x));
- const pi=lines.findIndex(x=>/^отчество\b/i.test(x));
+  const si=lines.findIndex(x=>/^фамилия(?:\s|$)/i.test(x));
+  const pi=lines.findIndex(x=>/^отчество(?:\s|$)/i.test(x));
  if(si>=0 && pi>si){
   const next=tidyPerson(lines[si+1]||'');
   const words=next.split(' ').filter(Boolean);
