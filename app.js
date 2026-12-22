@@ -73,7 +73,7 @@ function parseCandidates(text,role){
    const si=lines.findIndex(x=>/^фамилия\b/i.test(x));
    const pi=lines.findIndex(x=>/^отчество\b/i.test(x));
    if(si>=0 && pi>si){
-    for(let i=si+1;i<pi;i++){
+    for(let i=si+2;i<pi;i++){
      const candidate=tidyPerson(lines[i]);
      if(candidate.length>1 && candidate.split(' ').length===1){
       name=candidate;
