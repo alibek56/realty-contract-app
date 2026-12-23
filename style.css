@@ -3,3 +3,6 @@
 .uploadbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed #9bb2ca;border-radius:14px;padding:22px 14px;margin:12px 0;background:#f7fafe;color:#24496f;text-align:center;position:relative;cursor:pointer}.uploadbox small{font-size:12px;color:var(--muted)}.uploadbox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.uploadicon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#e5eff9;font-size:30px;line-height:1}.ocrprogress{font-size:13px;color:var(--muted);min-height:22px;margin:8px 0}.ocrprogress.ok{color:var(--green)}.ocrprogress.error{color:#a33}.smallnote{font-size:12px;margin-top:12px}
 
 .cloud-ocr-box{margin-top:16px;padding:14px;border:1px solid #cbd9e8;border-radius:14px;background:#f7faff}.cloud-consent{align-items:flex-start}.cloud-consent input{margin-top:4px;flex:0 0 auto}.cloud-ocr-box button{margin-top:10px;width:100%}
+
+/* Нативный выбор фотографий iOS: видимый системный input поддерживает множественный выбор. */
+.photo-picker{display:block;max-width:100%;min-width:0;padding:9px;border:1px solid #cbd6e2;border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:13px}

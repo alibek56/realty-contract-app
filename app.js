@@ -264,17 +264,18 @@ if(!name){
  return found;
 }
 function detectRegistrationPage(text,candidates=[]){
- const value=String(text||'');
- const explicit=/(?:зарегистрирован(?:а|о)?|адрес\s+(?:места\s+)?регистрации|место\s+жительства|по\s+адресу)/i.test(value);
- const lines=linesOf(value);
- const date=lines.some(x=>/^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x)||/^(?:от\s+)?\d{2}[.\-/]\d{2}[.\-/]\d{4}/i.test(x));
- const region=lines.some(x=>/(?:обл\.?|область|край|республик|автономн)/i.test(x));
- const city=lines.some(x=>/(?:^|[\s:,.])(?:гор\.?|г\.|город)\s*[А-ЯЁ]/i.test(x));
- const street=lines.some(x=>/(?:улица|проспект|переулок|бульвар|шоссе|набережная|\bул\.?\s*[А-ЯЁ])/i.test(x));
+ const value=String(text||'').replace(/Ё/g,'Е').toUpperCase();
+ const explicit=/(?:ЗАРЕГИСТРИРОВАН|ПО\s+МЕСТУ\s+ЖИТЕЛЬСТВА|АДРЕС\s+(?:МЕСТА\s+)?РЕГИСТРАЦИИ|МЕСТО\s+ЖИТЕЛЬСТВА|ПО\s+АДРЕСУ|РЕГИСТРАЦИОННОГО\s+УЧЕТА)/i.test(value);
+ const date=/(?:\b\d{2}[.\-/]\d{2}[.\-/]\d{4}\b|\b\d{1,2}\s+[А-ЯЁ]+\s+\d{4}\s*Г?\.?)/i.test(value);
+ const region=/(?:ОБЛ\.?|ОБЛАСТЬ|КРАЙ|РЕСПУБЛИК|АВТОНОМН)/i.test(value);
+ const city=/(?:ГОР\.?|(?:^|[\s:,.])Г\.|ГОРОД)\s*[А-ЯЁ]/im.test(value);
+ const street=/(?:УЛИЦА|ПРОСПЕКТ|ПЕРЕУЛОК|БУЛЬВАР|ШОССЕ|НАБЕРЕЖНАЯ|(?:^|\s)УЛ\.?\s*[А-ЯЁ])/im.test(value);
+ const stampIssuer=/(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ)/i.test(value);
  const addressFound=candidates.some(x=>x.key.endsWith('_reg_address'));
- // Одного адресного поля или характерной связки штампа достаточно;
- // упоминание «по адресу» в обычном паспортном тексте не должно включать issuer.
- return addressFound || explicit || (date && region && city && street);
+ // При явных признаках регистрации паспортные поля с этой страницы запрещены.
+ // Старый штамп определяется по дате, региону, городу и улице, даже если OCR
+ // не прочитал слова «зарегистрирован» или «по адресу».
+ return addressFound || explicit || (date && region && city && street) || (date && region && city && stampIssuer);
 }
 function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
 function showCandidates(text,role){
@@ -323,18 +324,24 @@ async function handleOcrFiles(files){
  const button=$('#scanText');button.disabled=true;$('#candidates').replaceChildren();
  const role=$('#ocrRole').value, allCandidates=[], allTexts=[];
  try{
+  window.__lastOcrFile=selected[selected.length-1];
   for(let i=0;i<selected.length;i++){
    setStatus('#ocrProgress',`Распознаём фотографию ${i+1} из ${selected.length}…`);
-   const result=await runOcr(selected[i]);
-   const text=cleanOcrText(result.data&&result.data.text||'');
-   allTexts.push(`ФОТО ${i+1}\n${text}`);
-   if(!text)continue;
-   let candidates=parseCandidates(text,role);
-   // Тип страницы определяем по содержимому. Для регистрационного штампа
-   // пропускаем все паспортные поля, даже если OCR ошибочно нашёл issuer.
-   if(detectRegistrationPage(text,candidates)) candidates=candidates.filter(c=>c.key.endsWith('_reg_address'));
-   else candidates=candidates.filter(c=>!c.key.endsWith('_reg_address'));
-   for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
+   try{
+    const result=await runOcr(selected[i]);
+    const text=cleanOcrText(result.data&&result.data.text||'');
+    allTexts.push(`ФОТО ${i+1}\n${text}`);
+    if(!text)continue;
+    let candidates=parseCandidates(text,role);
+    const isRegistration=detectRegistrationPage(text,candidates);
+    candidates=isRegistration
+      ? candidates.filter(c=>c.key.endsWith('_reg_address'))
+      : candidates.filter(c=>!c.key.endsWith('_reg_address'));
+    for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
+   }catch(fileError){
+    console.error('Ошибка OCR фото '+(i+1),fileError);
+    allTexts.push(`ФОТО ${i+1}\nОшибка распознавания: ${fileError.message||'неизвестная ошибка'}`);
+   }
   }
   $('#ocrText').value=allTexts.join('\n\n');
   renderCandidateList(allCandidates,role,!!allTexts.join('').trim());
