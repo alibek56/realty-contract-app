@@ -259,7 +259,22 @@ if(!name){
   if(enc && enc.length>2)add('Ограничения / обременения','encumbrances',enc,'medium');
  }
 
+ // Страница регистрации никогда не должна отдавать паспортные поля.
+ if(detectRegistrationPage(text,found)) return found.filter(x=>x.key.endsWith('_reg_address'));
  return found;
+}
+function detectRegistrationPage(text,candidates=[]){
+ const value=String(text||'');
+ const explicit=/(?:зарегистрирован(?:а|о)?|адрес\s+(?:места\s+)?регистрации|место\s+жительства|по\s+адресу)/i.test(value);
+ const lines=linesOf(value);
+ const date=lines.some(x=>/^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x)||/^(?:от\s+)?\d{2}[.\-/]\d{2}[.\-/]\d{4}/i.test(x));
+ const region=lines.some(x=>/(?:обл\.?|область|край|республик|автономн)/i.test(x));
+ const city=lines.some(x=>/(?:^|[\s:,.])(?:гор\.?|г\.|город)\s*[А-ЯЁ]/i.test(x));
+ const street=lines.some(x=>/(?:улица|проспект|переулок|бульвар|шоссе|набережная|\bул\.?\s*[А-ЯЁ])/i.test(x));
+ const addressFound=candidates.some(x=>x.key.endsWith('_reg_address'));
+ // Одного адресного поля или характерной связки штампа достаточно;
+ // упоминание «по адресу» в обычном паспортном тексте не должно включать issuer.
+ return addressFound || explicit || (date && region && city && street);
 }
 function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
 function showCandidates(text,role){
@@ -315,15 +330,10 @@ async function handleOcrFiles(files){
    allTexts.push(`ФОТО ${i+1}\n${text}`);
    if(!text)continue;
    let candidates=parseCandidates(text,role);
-   // Определяем тип страницы по распознанным полям, а не по порядку выбора.
-   // Если найден адрес регистрации — это страница со штампом регистрации.
-   // На ней оставляем только адрес; иначе считаем страницу паспортной.
-   const hasRegistrationAddress=candidates.some(c=>c.key.endsWith('_reg_address'));
-   if(hasRegistrationAddress){
-    candidates=candidates.filter(c=>c.key.endsWith('_reg_address'));
-   }else{
-    candidates=candidates.filter(c=>!c.key.endsWith('_reg_address'));
-   }
+   // Тип страницы определяем по содержимому. Для регистрационного штампа
+   // пропускаем все паспортные поля, даже если OCR ошибочно нашёл issuer.
+   if(detectRegistrationPage(text,candidates)) candidates=candidates.filter(c=>c.key.endsWith('_reg_address'));
+   else candidates=candidates.filter(c=>!c.key.endsWith('_reg_address'));
    for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
   }
   $('#ocrText').value=allTexts.join('\n\n');
@@ -363,7 +373,6 @@ async function handleOcrFile(file){
 }
 let registrationPhoto=null,passportPhoto=null;
 function resetPairPhotos(){registrationPhoto=null;passportPhoto=null;$('#ocrRegistrationPhoto').value='';$('#ocrPassportPhoto').value=''}
-$('#chooseGallery').addEventListener('click',()=>$('#ocrImage').click());
 $('#chooseRegistrationPhoto').addEventListener('click',()=>$('#ocrRegistrationPhoto').click());
 $('#choosePassportPhoto').addEventListener('click',()=>$('#ocrPassportPhoto').click());
 $('#ocrRegistrationPhoto').addEventListener('change',e=>{
