@@ -315,13 +315,20 @@ async function handleOcrFiles(files){
    allTexts.push(`ФОТО ${i+1}\n${text}`);
    if(!text)continue;
    let candidates=parseCandidates(text,role);
-   if(i===0)candidates=candidates.filter(c=>c.key.endsWith('_reg_address'));
-   else candidates=candidates.filter(c=>!c.key.endsWith('_reg_address'));
+   // Определяем тип страницы по распознанным полям, а не по порядку выбора.
+   // Если найден адрес регистрации — это страница со штампом регистрации.
+   // На ней оставляем только адрес; иначе считаем страницу паспортной.
+   const hasRegistrationAddress=candidates.some(c=>c.key.endsWith('_reg_address'));
+   if(hasRegistrationAddress){
+    candidates=candidates.filter(c=>c.key.endsWith('_reg_address'));
+   }else{
+    candidates=candidates.filter(c=>!c.key.endsWith('_reg_address'));
+   }
    for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
   }
   $('#ocrText').value=allTexts.join('\n\n');
   renderCandidateList(allCandidates,role,!!allTexts.join('').trim());
-  setStatus('#ocrProgress',`Обработано фотографий: ${selected.length}. Фото 1 — регистрация; фото 2 и далее — паспортные данные. Проверьте результат.`,'ok');
+  setStatus('#ocrProgress',`Обработано фотографий: ${selected.length}. Тип каждой страницы определяется автоматически по содержимому; порядок фотографий не важен. Проверьте результат.`,'ok');
  }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось обработать фотографии: '+(err.message||'ошибка OCR'),'error')}
  finally{button.disabled=false}
 }
@@ -354,7 +361,22 @@ async function handleOcrFile(file){
  }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось распознать фото: '+(err.message||'ошибка OCR')+'. Проверьте интернет при первой загрузке или вставьте текст через функцию «Сканировать текст» iPhone.','error')}
  finally{button.disabled=false}
 }
-$('#chooseGallery').addEventListener('click',()=>$('#ocrImage').click());$('#chooseCamera').addEventListener('click',()=>$('#ocrCamera').click());
+let registrationPhoto=null,passportPhoto=null;
+function resetPairPhotos(){registrationPhoto=null;passportPhoto=null;$('#ocrRegistrationPhoto').value='';$('#ocrPassportPhoto').value=''}
+$('#chooseGallery').addEventListener('click',()=>$('#ocrImage').click());
+$('#chooseRegistrationPhoto').addEventListener('click',()=>$('#ocrRegistrationPhoto').click());
+$('#choosePassportPhoto').addEventListener('click',()=>$('#ocrPassportPhoto').click());
+$('#ocrRegistrationPhoto').addEventListener('change',e=>{
+ registrationPhoto=e.target.files&&e.target.files[0]||null;
+ setStatus('#ocrProgress',registrationPhoto?(passportPhoto?'Обе фотографии выбраны. Запускаю распознавание…':'Фото регистрации выбрано. Теперь нажми «Фото 2 — паспорт».'):'Фото не выбрано.','ok');
+ if(registrationPhoto&&passportPhoto){const pair=[registrationPhoto,passportPhoto];resetPairPhotos();handleOcrFiles(pair)}
+});
+$('#ocrPassportPhoto').addEventListener('change',e=>{
+ passportPhoto=e.target.files&&e.target.files[0]||null;
+ setStatus('#ocrProgress',passportPhoto?(registrationPhoto?'Обе фотографии выбраны. Запускаю распознавание…':'Фото паспортных данных выбрано. Теперь нажми «Фото 1 — регистрация».'):'Фото не выбрано.','ok');
+ if(registrationPhoto&&passportPhoto){const pair=[registrationPhoto,passportPhoto];resetPairPhotos();handleOcrFiles(pair)}
+});
+$('#chooseCamera').addEventListener('click',()=>$('#ocrCamera').click());
 $('#ocrImage').addEventListener('change',e=>{
  const files=Array.from(e.target.files||[]);
  if(files.length>1)handleOcrFiles(files);
