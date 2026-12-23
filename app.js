@@ -278,8 +278,13 @@ function detectRegistrationPage(text,candidates=[]){
  return addressFound || explicit || (date && region && city && street) || (date && region && city && stampIssuer);
 }
 function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
-function showCandidates(text,role){
- const list=parseCandidates(text,role),root=$('#candidates');root.replaceChildren();
+ function showCandidates(text,role){
+ let list=parseCandidates(text,role);
+ const isRegistration=detectRegistrationPage(text,list);
+ list=isRegistration
+  ? list.filter(c=>c.key.endsWith('_reg_address'))
+  : list.filter(c=>!c.key.endsWith('_reg_address'));
+ const root=$('#candidates');root.replaceChildren();
  if(!text.trim()){root.textContent='Сначала загрузите фото или вставьте распознанный текст.';return}
  if(!list.length){root.textContent='Однозначные поля не найдены. Проверьте текст или заполните поля вручную; приложение не будет угадывать ФИО.';return}
  let inserted=0;
