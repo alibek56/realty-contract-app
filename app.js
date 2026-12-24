@@ -64,43 +64,49 @@ function parseCandidates(text,role){
  const prefix=role==='property'?'':role+'_';
 
  if(['seller','buyer','representative'].includes(role)){
-  let surname=tidyPerson(labelledValue(lines,/^(?:фамилия)\s*[:№-]?\s*/i));
-const patronymic=labelledValue(lines,/^(?:отчество)\s*[:№-]?\s*/i);
-let name=tidyPerson(labelledValue(lines,/^(?:имя)\s*[:№-]?\s*/i));
+    // Извлечение ФИО: значение может находиться как после подписи,
+  // так и непосредственно перед ней.
+  const personValueNearLabel = (labelRe) => {
+    for (let i = 0; i < lines.length; i++) {
+      const match = lines[i].match(labelRe);
+      if (!match) continue;
 
-if(surname.split(' ').length>=2){
- const words=surname.split(' ');
- surname=words[0];
- if(!name)name=words.slice(1).join(' ');
-}
+      const inline = tidyPerson(
+        lines[i].slice(match[0].length)
+      );
+      if (inline.length > 1) return inline;
 
-if(!name){
-  const si=lines.findIndex(x=>/^фамилия(?:\s|$)/i.test(x));
-  const pi=lines.findIndex(x=>/^отчество(?:\s|$)/i.test(x));
- if(si>=0 && pi>si){
-  const next=tidyPerson(lines[si+1]||'');
-  const words=next.split(' ').filter(Boolean);
-  if(words.length>=2 && words[0]===surname){
-   name=words.slice(1).join(' ');
-  }else{
-   const inline=tidyPerson(lines[si].replace(/^фамилия\s*[:№-]?\s*/i,''));
-   const start=inline?si+1:si+2;
-   const candidates=lines.slice(start,pi)
-    .map(tidyPerson)
-    .filter(x=>x.length>1 && x!==surname);
-   if(candidates.length)name=candidates[0].split(' ')[0];
-  }
- }
-}
-  const parts=[surname,name,patronymic].map(tidyPerson);
-  if(parts.every(x=>x.length>1)){
-   add('Фамилия, имя, отчество',prefix+'name',parts.join(' '));
-  }else{
-   const fio=tidyPerson(labelledValue(lines,/^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
-   if(fio.split(' ').length===3 && fio.length>8){
-    add('Фамилия, имя, отчество',prefix+'name',fio,'medium');
-   }
-  }
+      const previous = tidyPerson(lines[i - 1] || '');
+      if (
+        previous.length > 1 &&
+        !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|ДАТА|МЕСТО)$/i.test(previous)
+      ) {
+        return previous;
+      }
+
+      const next = tidyPerson(lines[i + 1] || '');
+      if (next.length > 1) return next;
+    }
+    return '';
+  };
+
+  let surname = personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
+  let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
+  const patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
+
+  const parts = [surname, name, patronymic].map(tidyPerson);
+
+  if (parts.every(x => x.length > 1)) {
+    add('Фамилия, имя, отчество', prefix + 'name', parts.join(' '));
+  } else {
+    const fio = tidyPerson(
+      labelledValue(lines, /^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i)
+    );
+
+    if (fio.split(' ').length === 3 && fio.length > 8) {
+      add('Фамилия, имя, отчество', prefix + 'name', fio, 'medium');
+    }
+  }
 
   // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
   let dob='';
@@ -217,8 +223,13 @@ if(!name){
     const block=[];
     for(let j=i+1;j<Math.min(lines.length,i+9);j++){
      const x=lines[j];
-     if(isIssuer(x) || /^(?:код\s+подразделения|дата\s+выдачи)/i.test(x)) break;
-     if(isDateLine(x)) break;
+  if (
+  isIssuer(x) ||
+  /^(?:код\s+подразделения|дата\s+выдачи|паспорт\b|заверил\b|просмотр\b)/i.test(x) ||
+  /^\d{1,2}:\d{2}$/.test(x)
+) break;
+
+if (isDateLine(x)) break;
      block.push(x);
     }
 
