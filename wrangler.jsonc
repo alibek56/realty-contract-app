@@ -1,10 +1,10 @@
 {
-  "name": "realty-contract-app",
-  "main": "worker.js",
-  "compatibility_date": "2026-12-23",
-  "assets": {
-    "directory": ".",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  }
+"name":"realty-contract-app",
+"main":"worker.js",
+"compatibility_date":"2026-12-23",
+"assets":{
+"directory":".",
+"binding":"ASSETS",
+"run_worker_first":["/api/*"]
+}
 }
