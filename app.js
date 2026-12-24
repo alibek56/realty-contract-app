@@ -419,13 +419,13 @@ $('#cloudOcr').addEventListener('click',async()=>{
   const canvas=await prepareOcrImage(file);const blob=await canvasBlob(canvas,'image/jpeg',.9);
   if(blob.size>4*1024*1024)throw new Error('После сжатия файл всё ещё слишком большой. Сделайте фото с меньшим разрешением.');
   const imageBase64=await blobAsBase64(blob);
-  const response=await fetch('/.netlify/functions/ocr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageBase64,mimeType:'JPEG'})});
+  const response=await fetch('/api/ocr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageBase64,mimeType:'JPEG'})});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(payload.error||`Сервис вернул ошибку ${response.status}`);
   const text=cleanOcrText(getCloudText(payload));if(!text)throw new Error('Сервис не вернул распознанный текст. Попробуйте другое фото.');
   $('#ocrText').value=text;showCandidates(text,$('#ocrRole').value);
   setStatus('#ocrProgress','Облачное распознавание завершено. Проверьте каждую букву и цифру по оригиналу.','ok');
- }catch(err){console.error(err);setStatus('#ocrProgress','Облачное распознавание не удалось: '+(err.message||'ошибка сервиса')+'. Проверьте настройку ключей в Нетлифай.','error')}
+ }catch(err){console.error(err);setStatus('#ocrProgress','Облачное распознавание не удалось: '+(err.message||'ошибка сервиса')+'. Проверьте секреты Yandex Cloud в настройках','error')}
  finally{btn.disabled=false}
 });
 
