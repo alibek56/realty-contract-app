@@ -473,7 +473,11 @@ $('#cloudOcr').addEventListener('click',async()=>{
 
    allTexts.push(`ФОТО ${i+1}\n${text}`);
 
-   const candidates=parseCandidates(text,role);
+      let candidates=parseCandidates(text,role);
+   const isRegistration=detectRegistrationPage(text,candidates);
+   candidates=isRegistration
+    ? candidates.filter(c=>c.key.endsWith('_reg_address'))
+    : candidates.filter(c=>!c.key.endsWith('_reg_address'));
 
    for(const c of candidates){
     if(!allCandidates.some(x=>x.key===c.key)){
