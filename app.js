@@ -264,18 +264,21 @@ if(!name){
  return found;
 }
 function detectRegistrationPage(text,candidates=[]){
- const value=String(text||'').replace(/Ё/g,'Е').toUpperCase();
- const explicit=/(?:ЗАРЕГИСТРИРОВАН|ПО\s+МЕСТУ\s+ЖИТЕЛЬСТВА|АДРЕС\s+(?:МЕСТА\s+)?РЕГИСТРАЦИИ|МЕСТО\s+ЖИТЕЛЬСТВА|ПО\s+АДРЕСУ|РЕГИСТРАЦИОННОГО\s+УЧЕТА)/i.test(value);
- const date=/(?:\b\d{2}[.\-/]\d{2}[.\-/]\d{4}\b|\b\d{1,2}\s+[А-ЯЁ]+\s+\d{4}\s*Г?\.?)/i.test(value);
- const region=/(?:ОБЛ\.?|ОБЛАСТЬ|КРАЙ|РЕСПУБЛИК|АВТОНОМН)/i.test(value);
- const city=/(?:ГОР\.?|(?:^|[\s:,.])Г\.|ГОРОД)\s*[А-ЯЁ]/im.test(value);
- const street=/(?:УЛИЦА|ПРОСПЕКТ|ПЕРЕУЛОК|БУЛЬВАР|ШОССЕ|НАБЕРЕЖНАЯ|(?:^|\s)УЛ\.?\s*[А-ЯЁ])/im.test(value);
- const stampIssuer=/(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ)/i.test(value);
- const addressFound=candidates.some(x=>x.key.endsWith('_reg_address'));
- // При явных признаках регистрации паспортные поля с этой страницы запрещены.
- // Старый штамп определяется по дате, региону, городу и улице, даже если OCR
- // не прочитал слова «зарегистрирован» или «по адресу».
- return addressFound || explicit || (date && region && city && street) || (date && region && city && stampIssuer);
+ const value=String(text||'').replace(/Ё/g,'Е').toUpperCase();
+ const explicit=/(?:ЗАРЕГИСТРИРОВАН|ПО\s+МЕСТУ\s+ЖИТЕЛЬСТВА|АДРЕС\s+(?:МЕСТА\s+)?РЕГИСТРАЦИИ|МЕСТО\s+ЖИТЕЛЬСТВА|ПО\s+АДРЕСУ|РЕГИСТРАЦИОННОГО\s+УЧЕТА)/i.test(value);
+
+ // Основная страница паспорта не является страницей регистрации.
+ const passportPage=/(?:ФАМИЛИЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|RUS\s*\d{6})/i.test(value);
+ if(passportPage && !explicit)return false;
+
+ const date=/(?:\b\d{2}[.\-/]\d{2}[.\-/]\d{4}\b|\b\d{1,2}\s+[А-ЯЁ]+\s+\d{4}\s*Г?\.?)/i.test(value);
+ const region=/(?:ОБЛ\.?|ОБЛАСТЬ|КРАЙ|РЕСПУБЛИК|АВТОНОМН)/i.test(value);
+ const city=/(?:ГОР\.?|(?:^|[\s:,.])Г\.|ГОРОД)\s*[А-ЯЁ]/im.test(value);
+ const street=/(?:УЛИЦА|ПРОСПЕКТ|ПЕРЕУЛОК|БУЛЬВАР|ШОССЕ|НАБЕРЕЖНАЯ|(?:^|\s)УЛ\.?\s*[А-ЯЁ])/im.test(value);
+ const stampIssuer=/(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ)/i.test(value);
+ const addressFound=candidates.some(x=>x.key.endsWith('_reg_address'));
+
+ return addressFound || explicit || (date && region && city && street) || (date && region && city && stampIssuer);
 }
 function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
  function showCandidates(text,role){
@@ -329,7 +332,7 @@ async function handleOcrFiles(files){
  const button=$('#scanText');button.disabled=true;$('#candidates').replaceChildren();
  const role=$('#ocrRole').value, allCandidates=[], allTexts=[];
  try{
-  window.__lastOcrFile=selected[selected.length-1];
+  window.__lastOcrFile=selected.slice();window.__last0crFile=selected[selected.length-1];
   for(let i=0;i<selected.length;i++){
    setStatus('#ocrProgress',`Распознаём фотографию ${i+1} из ${selected.length}…`);
    try{
@@ -373,7 +376,7 @@ function renderCandidateList(list,role,hasText=true){
  setStatus('#ocrProgress',`Найдено значений: ${list.length}. Автоматически внесено: ${inserted}.`,'ok');
 }
 async function handleOcrFile(file){
- if(!file)return;window.__lastOcrFile=file;$('#candidates').replaceChildren();
+ if(!file)return;window.__lastOcrFiles=[file];window.__lastOcrFile=file;$('#candidates').replaceChildren();
  if(!file.type.startsWith('image/')){setStatus('#ocrProgress','Выберите файл изображения.','error');return}
  if(file.size>18*1024*1024){setStatus('#ocrProgress','Файл слишком большой. Выберите фото до 18 МБ.','error');return}
  const button=$('#scanText');button.disabled=true;
@@ -409,24 +412,92 @@ function blobAsBase64(blob){return new Promise((resolve,reject)=>{const reader=n
 function canvasBlob(canvas,type='image/jpeg',quality=.9){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Не удалось подготовить изображение для отправки')),type,quality))}
 function getCloudText(data){const root=data&&data.result?data.result:data;const candidates=[root?.textAnnotation?.fullText,root?.fullText,root?.text];for(const v of candidates)if(typeof v==='string'&&v.trim())return v.trim();const lines=[];function walk(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(walk);return}if(typeof x.text==='string'&&x.text.trim())lines.push(x.text.trim());for(const [k,v] of Object.entries(x))if(k!=='text'&&typeof v==='object')walk(v)}walk(root);return [...new Set(lines)].join('\n').trim()}
 $('#cloudOcr').addEventListener('click',async()=>{
- const file=window.__lastOcrFile;
- if(!file){setStatus('#ocrProgress','Сначала выберите фото или сделайте снимок документа.','error');return}
- if(!$('#cloudConsent').checked){setStatus('#ocrProgress','Для облачного распознавания сначала поставьте галочку согласия.','error');return}
- if(file.size>10*1024*1024){setStatus('#ocrProgress','Для облачного распознавания выберите изображение до 10 МБ.','error');return}
- const btn=$('#cloudOcr');btn.disabled=true;
- try{
-  setStatus('#ocrProgress','Подготавливаем фото. После этого оно будет отправлено в Yandex Cloud для распознавания…');
-  const canvas=await prepareOcrImage(file);const blob=await canvasBlob(canvas,'image/jpeg',.9);
-  if(blob.size>4*1024*1024)throw new Error('После сжатия файл всё ещё слишком большой. Сделайте фото с меньшим разрешением.');
-  const imageBase64=await blobAsBase64(blob);
-  const response=await fetch('/api/ocr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageBase64,mimeType:'JPEG'})});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(payload.error||`Сервис вернул ошибку ${response.status}`);
-  const text=cleanOcrText(getCloudText(payload));if(!text)throw new Error('Сервис не вернул распознанный текст. Попробуйте другое фото.');
-  $('#ocrText').value=text;showCandidates(text,$('#ocrRole').value);
-  setStatus('#ocrProgress','Облачное распознавание завершено. Проверьте каждую букву и цифру по оригиналу.','ok');
- }catch(err){console.error(err);setStatus('#ocrProgress','Облачное распознавание не удалось: '+(err.message||'ошибка сервиса')+'. Проверьте секреты Yandex Cloud в настройках','error')}
- finally{btn.disabled=false}
+ const files=(window.__lastOcrFiles&&window.__lastOcrFiles.length)
+  ?window.__lastOcrFiles
+  :[window.__lastOcrFile].filter(Boolean);
+
+ if(!files.length){
+  setStatus('#ocrProgress','Сначала выберите фотографии документов.','error');
+  return;
+ }
+ if(!$('#cloudConsent').checked){
+  setStatus('#ocrProgress','Для облачного распознавания сначала поставьте галочку согласия.','error');
+  return;
+ }
+ if(files.length>6){
+  setStatus('#ocrProgress','За один раз можно отправить не более 6 фотографий.','error');
+  return;
+ }
+ if(files.some(file=>file.size>18*1024*1024)){
+  setStatus('#ocrProgress','Одна из фотографий слишком большая. Максимум — 18 МБ.','error');
+  return;
+ }
+
+ const btn=$('#cloudOcr');
+ btn.disabled=true;
+
+ try{
+  const role=$('#ocrRole').value;
+  const allTexts=[];
+  const allCandidates=[];
+
+  for(let i=0;i<files.length;i++){
+   setStatus('#ocrProgress',`Yandex Cloud: распознаём фото ${i+1} из ${files.length}…`);
+
+   const canvas=await prepareOcrImage(files[i]);
+   const blob=await canvasBlob(canvas,'image/jpeg',.88);
+
+   if(blob.size>4*1024*1024){
+    throw new Error(`Фото ${i+1} после сжатия слишком большое.`);
+   }
+
+   const imageBase64=await blobAsBase64(blob);
+
+   const response=await fetch('/api/ocr',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({imageBase64,mimeType:'JPEG'})
+   });
+
+   const payload=await response.json().catch(()=>({}));
+
+   if(!response.ok){
+    throw new Error(payload.error||`Ошибка ${response.status} при обработке фото ${i+1}`);
+   }
+
+   const text=cleanOcrText(getCloudText(payload));
+
+   if(!text){
+    throw new Error(`Yandex Cloud не вернул текст для фото ${i+1}.`);
+   }
+
+   allTexts.push(`ФОТО ${i+1}\n${text}`);
+
+   const candidates=parseCandidates(text,role);
+
+   for(const c of candidates){
+    if(!allCandidates.some(x=>x.key===c.key)){
+     allCandidates.push(c);
+    }
+   }
+  }
+
+  $('#ocrText').value=allTexts.join('\n\n');
+
+  renderCandidateList(allCandidates,role,allTexts.length>0);
+
+  setStatus(
+   '#ocrProgress',
+   `Yandex Cloud обработал фотографий: ${files.length}. Данные объединены. Проверьте поля по оригиналам.`,
+   'ok'
+  );
+
+ }catch(err){
+  console.error(err);
+  setStatus('#ocrProgress','Облачное распознавание не удалось: '+(err.message||'ошибка сервиса'),'error');
+ }finally{
+  btn.disabled=false;
+ }
 });
 
 // Encrypted IndexedDB vault (one local encrypted record).
