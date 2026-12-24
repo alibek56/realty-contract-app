@@ -179,26 +179,41 @@ function parseCandidates(text,role){
    .replace(/^\s*от\s+\d{2}[.\-/]\d{2}[.\-/]\d{4}\s*/i,'')
    .replace(/^\s*\d{2}[.\-/]\d{2}[.\-/]\d{4}(?:\s*г\.?)?\s*/i,'')
    .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
-  for(let i=0;i<lines.length && !address;i++){
-   const line=lines[i];
-   let m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.*)$/i);
-   if(m){
-    address=cleanAddress(m[1]);
-    addressConfidence=/по\s+адресу|адрес(?:\s+места)?\s+регистрации/i.test(m[0])?'high':'medium';
-    if(!address && lines[i+1]) address=cleanAddress(lines[i+1]);
-   }
-   if(!address){
-    m=line.match(/^зарегистрирован(?:а|о)?\b\s*[:№-]?\s*(.*)$/i);
-    if(m){
-     const tail=cleanAddress(m[1]);
-     if(tail && !/^по\s+адресу\b/i.test(tail)) address=tail;
-     else if(lines[i+1]) address=cleanAddress(lines[i+1]);
-     if(address) addressConfidence='high';
-    }
-   }
-   if(address.length<8) address='';
-  }
+    for(let i=0;i<lines.length && !address;i++){
+   const line=lines[i];
 
+   const looksLikeAddress = value =>
+    /(?:обл\.?|область|край|республик|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.|дом|кв\.?)/i.test(value);
+
+   let m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.*)$/i);
+
+   if(m){
+    const candidate=cleanAddress(m[1]);
+    if(candidate && looksLikeAddress(candidate)){
+     address=candidate;
+     addressConfidence='high';
+    }else if(lines[i+1]){
+     const next=cleanAddress(lines[i+1]);
+     if(next && looksLikeAddress(next)){
+      address=next;
+      addressConfidence='high';
+     }
+    }
+   }
+
+   if(!address){
+    m=line.match(/^зарегистрирован(?:а|о)?\b\s*[:№-]?\s*(.*)$/i);
+    if(m){
+     const candidate=cleanAddress(m[1]);
+     if(candidate && looksLikeAddress(candidate)){
+      address=candidate;
+      addressConfidence='high';
+     }
+    }
+   }
+
+   if(address.length<8) address='';
+  }
  // Распознавание адреса со штампа регистрации.
   if(!address){
    const isDateLine = x =>
