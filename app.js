@@ -332,7 +332,7 @@ async function handleOcrFiles(files){
  const button=$('#scanText');button.disabled=true;$('#candidates').replaceChildren();
  const role=$('#ocrRole').value, allCandidates=[], allTexts=[];
  try{
-  window.__lastOcrFile=selected.slice();window.__last0crFile=selected[selected.length-1];
+  window.__lastOcrFiles=selected.slice();window.__lastOcrFile=selected[selected.length-1];
   for(let i=0;i<selected.length;i++){
    setStatus('#ocrProgress',`Распознаём фотографию ${i+1} из ${selected.length}…`);
    try{
