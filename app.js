@@ -172,23 +172,27 @@ function parseCandidates(text,role){
   m=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
   if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
 
-  // Орган выдачи: берём строки с явным названием ведомства, не подмешивая OCR-шум.
-   const issuerStartLine = lines.findIndex(x =>
-     /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i.test(x)
-   );
+  // Орган выдачи: начинаем строго с названия ведомства, отсекая мусор OCR перед ним.
+   const issuerMarker = /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i;
    let issuer = '';
+   const issuerStartLine = lines.findIndex(x => issuerMarker.test(x));
    if (issuerStartLine >= 0) {
-     const issuerParts = [lines[issuerStartLine]];
-     // OCR может перенести «ОБЛАСТИ» на следующую строку.
+     const firstLine = lines[issuerStartLine];
+     const markerMatch = firstLine.match(issuerMarker);
+     const issuerParts = markerMatch ? [firstLine.slice(markerMatch.index).trim()] : [];
      for (let j = issuerStartLine + 1; j < Math.min(lines.length, issuerStartLine + 3); j++) {
-       if (/^(ОБЛАСТИ|КРАЯ|РЕСПУБЛИКИ)$/i.test(lines[j])) issuerParts.push(lines[j]);
+       const next = lines[j].trim();
+       if (/^(ОБЛАСТИ|КРАЯ|РЕСПУБЛИКИ)$/i.test(next)) issuerParts.push(next);
        else break;
      }
      issuer = issuerParts.join(' ').replace(/\s+/g, ' ').trim();
    }
    if (!issuer) {
      const labelled = labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
-     if (labelled && /(?:УМВД|МВД|УФМС|ОТДЕЛОМ|ОТДЕЛЕНИЕМ)/i.test(labelled)) issuer = labelled;
+     if (labelled) {
+       const match = labelled.match(issuerMarker);
+       if (match) issuer = labelled.slice(match.index).trim();
+     }
    }
    if (issuer && issuer.length > 8) add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
