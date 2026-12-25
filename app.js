@@ -112,11 +112,19 @@ const next = tidyPerson(lines[i + 1] || '');
     }
   }
   const parts = [surname, name, patronymic].map(tidyPerson);
-  if (parts.every(x => x.length > 1)) {
-    add('Фамилия, имя, отчество', prefix + 'name', parts.join(' '));
+  // В некоторых шаблонах продавец хранится только в родительном падеже.
+  // Показываем распознанное ФИО кандидатом для ручной проверки, не меняя падеж автоматически.
+  const personField = hasField(prefix + 'name')
+    ? prefix + 'name'
+    : (role === 'seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
+  const personConfidence = personField === 'seller_name_genitive' ? 'medium' : 'high';
+  if (personField && parts.every(x => x.length > 1)) {
+    add('Фамилия, имя, отчество', personField, parts.join(' '), personConfidence);
   } else {
-    const fio = tidyPerson(labelledValue(lines, /^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
-    if (fio.split(' ').length === 3 && fio.length > 8) add('Фамилия, имя, отчество', prefix + 'name', fio, 'medium');
+    const fio = tidyPerson(labelledValue(lines, /^(?:ф\\.?\\s*и\\.?\\s*о\\.?|фио)\\s*[:№-]?\\s*/i));
+    if (personField && fio.split(' ').length === 3 && fio.length > 8) {
+      add('Фамилия, имя, отчество', personField, fio, personConfidence);
+    }
   }
 
   // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
