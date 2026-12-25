@@ -116,6 +116,10 @@ export default {
     for (const [from, to] of replacements) body = body.replaceAll(from, to);
 
     const headers = new Headers(asset.headers);
+    headers.delete("Content-Length");
+    headers.delete("Content-Encoding");
+    headers.delete("Content-MD5");
+    headers.delete("ETag");
     headers.set("Cache-Control", "no-store");
     return new Response(body, {
       status: asset.status,
