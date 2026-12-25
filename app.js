@@ -88,13 +88,13 @@ const next = tidyPerson(lines[i + 1] || '');
     return '';
   };
 
-  let surname = personValueNearLabel(/^фамилия\\s*[:№-]?\\s*/i);
-  let name = personValueNearLabel(/^имя\\s*[:№-]?\\s*/i);
-  let patronymic = personValueNearLabel(/^отчество\\s*[:№-]?\\s*/i);
+  let surname = personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
+  let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
+  let patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
 
   // Имя в паспорте часто находится отдельной строкой между метками.
-  const surnameLabelIndex = lines.findIndex(x => /^фамилия\\b/i.test(x));
-  const patronymicLabelIndex = lines.findIndex((x,i) => i > surnameLabelIndex && /^отчество\\b/i.test(x));
+  const surnameLabelIndex = lines.findIndex(x => /^фамилия\b/i.test(x));
+  const patronymicLabelIndex = lines.findIndex((x,i) => i > surnameLabelIndex && /^отчество\b/i.test(x));
   const isPersonLine = value => {
     const v = tidyPerson(value);
     return v.length > 1 && /^[А-ЯЁ -]+$/i.test(v) &&
@@ -119,7 +119,7 @@ const next = tidyPerson(lines[i + 1] || '');
   if (personField && parts.every(x => x.length > 1)) {
     add('Фамилия, имя, отчество', personField, parts.join(' '), personConfidence);
   } else {
-    const fio = tidyPerson(labelledValue(lines, /^(?:ф\\.?\\s*и\\.?\\s*о\\.?|фио)\\s*[:№-]?\\s*/i));
+    const fio = tidyPerson(labelledValue(lines, /^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
     if (personField && fio.split(' ').length === 3 && fio.length > 8) {
       add('Фамилия, имя, отчество', personField, fio, personConfidence);
     }
