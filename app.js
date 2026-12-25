@@ -74,7 +74,8 @@ function parseCandidates(text,role){
   // и значения как отдельными строками, так и одной склеенной строкой.
   const flatPersonText = lines.join(' ').replace(/\s+/g, ' ');
   const tokenAfter = label => {
-    const re = new RegExp(label + '\\s*[:№-]?\\s*([А-ЯЁ][А-ЯЁ-]*)', 'i');
+    // Match a whole label only: "имя" must not match the ending of "фамилия".
+    const re = new RegExp('(?:^|[^А-ЯЁа-яё])' + label + '\\s*[:№-]?\\s*([А-ЯЁ][А-ЯЁ-]*)', 'i');
     return (flatPersonText.match(re) || [,''])[1] || '';
   };
   let surname = tokenAfter('фамилия');
