@@ -218,7 +218,7 @@ function parseCandidates(text,role){
      .filter(x=>x && !isStampNoise(x) && looksLikeAddress(x));
     const joined=parts.join(' ').replace(/\s*,\s*/g,', ').replace(/,\s*,+/g,',').trim();
     const hasRegion=/(?:обл\.?|область|край|республик|автономн)/i.test(joined);
-    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|\s)(?:ул|пр|пер)\.?\s)/i.test(joined);
+    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\s,])(?:ул|пр|пер)\.?(?:[\s,]|$))/i.test(joined);
     const hasCity=/(?:город|гор\.?|(?:^|[\s:,.])г\.)\s*[А-ЯЁ]/i.test(joined) ||
      /,\s*[А-ЯЁ][А-ЯЁ -]{2,},\s*(?:УЛ\.?|УЛИЦА|ПР\.?|ПЕР\.?)/i.test(joined);
     if(hasRegion && hasCity && hasStreet && joined.length>=12){
