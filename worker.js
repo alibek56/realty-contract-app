@@ -121,49 +121,6 @@ export default {
     let body = await asset.text();
     for (const [from, to] of (replacements || [])) body = body.replaceAll(from, to);
 
-    // Repair OCR parser by stable section boundaries, not fragile full-text matching.
-    if (url.pathname === "/app.js") {
-      const fioStart = body.indexOf("let surname = personValueNearLabel(");
-      const fioEnd = body.indexOf("// Дата рождения:", fioStart);
-      if (fioStart >= 0 && fioEnd > fioStart) {
-        const fioBlock = String.raw`let surname = personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
-  let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
-  const patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
-
-  // OCR иногда склеивает фамилию и имя в строку после подписи «Фамилия».
-  if (surname && !name && patronymic) {
-    const tokens = tidyPerson(surname).split(/\s+/).filter(Boolean);
-    if (tokens.length >= 2) {
-      surname = tokens.shift();
-      name = tokens.join(' ');
-    }
-  }
-
-  // Имя без подписи «Имя» часто находится отдельной строкой между фамилией и отчеством.
-  if (!name && surname && patronymic) {
-    const surnameIndex = lines.findIndex(x => tidyPerson(x) === tidyPerson(surname));
-    const patronymicIndex = lines.findIndex((x,i) => i > surnameIndex && /^отчество\b/i.test(x));
-    if (surnameIndex >= 0 && patronymicIndex > surnameIndex) {
-      const middle = lines.slice(surnameIndex + 1, patronymicIndex).map(tidyPerson)
-        .filter(x => x.length > 1 && !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|ДАТА|МЕСТО)$/i.test(x));
-      if (middle.length === 1) name = middle[0];
-    }
-  }
-  const parts = [surname, name, patronymic].map(tidyPerson);
-  if (parts.every(x => x.length > 1)) {
-    add('Фамилия, имя, отчество', prefix + 'name', parts.join(' '));
-  } else {
-    const fio = tidyPerson(labelledValue(lines, /^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
-    if (fio.split(' ').length === 3 && fio.length > 8) add('Фамилия, имя, отчество', prefix + 'name', fio, 'medium');
-  }
-
-  `;
-        body = body.slice(0, fioStart) + fioBlock + body.slice(fioEnd);
-      }
-
-
-    }
-
     const headers = new Headers(asset.headers);
     headers.delete("Content-Length");
     headers.delete("Content-Encoding");
