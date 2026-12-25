@@ -28,6 +28,7 @@ function renderFields(){activeTemplate=document.querySelector('input[name="templ
 document.querySelectorAll('input[name="template"]').forEach(x=>x.addEventListener('change',renderFields));renderFields();
 function getFields(){const out={};formRoot.querySelectorAll('[data-key]').forEach(x=>out[x.dataset.key]=x.value.trim());return out}
 function setField(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input)input.value=value}
+formRoot.addEventListener('input',event=>{if(event.target&&event.target.matches('[data-key]'))delete event.target.dataset.ocrFilled;});
 function setStatus(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status '+kind}
 const xmlEscape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/\r?\n/g,' ');
 async function createDoc(){if(!$('#reviewConfirm').checked){setStatus('#docStatus','Сначала отметьте подтверждение проверки данных.');return}if(!window.JSZip){setStatus('#docStatus','Не загрузилась библиотека создания DOCX.');return}
@@ -310,7 +311,7 @@ function detectRegistrationPage(text,candidates=[]){
 
  return addressFound || explicit || (date && region && city && street) || (date && region && city && stampIssuer);
 }
-function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(input && !input.value.trim()){input.value=value;return true}return false}
+function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(!input)return false;const issuerKey=key.endsWith('_passport_issuer');const marker=/(?:УМВД|ГУ\\s*МВД|МВД\\s+РОССИИ|УФМС|ОТДЕЛОМ\\s+УФМС|ОТДЕЛЕНИЕМ\\s+УФМС)/i;const old=input.value.trim();const oldMarker=issuerKey?old.match(marker):null;const hasOcrValue=input.dataset.ocrFilled==='1';const contaminatedIssuer=issuerKey&&oldMarker&&oldMarker.index>0;if(!old||hasOcrValue||contaminatedIssuer){input.value=value;input.dataset.ocrFilled='1';return true}return false}
  function showCandidates(text,role){
  let list=parseCandidates(text,role);
  const isRegistration=detectRegistrationPage(text,list);
