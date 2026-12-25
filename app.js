@@ -164,8 +164,19 @@ function parseCandidates(text,role){
   if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
 
   // Орган выдачи: берём строки с явным названием ведомства, не подмешивая OCR-шум.
-   const issuerLines = lines.filter(x => /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i.test(x));
-   let issuer = issuerLines.join(' ').replace(/\s+/g,' ').trim();
+   const issuerStartLine = lines.findIndex(x =>
+     /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i.test(x)
+   );
+   let issuer = '';
+   if (issuerStartLine >= 0) {
+     const issuerParts = [lines[issuerStartLine]];
+     // OCR может перенести «ОБЛАСТИ» на следующую строку.
+     for (let j = issuerStartLine + 1; j < Math.min(lines.length, issuerStartLine + 3); j++) {
+       if (/^(ОБЛАСТИ|КРАЯ|РЕСПУБЛИКИ)$/i.test(lines[j])) issuerParts.push(lines[j]);
+       else break;
+     }
+     issuer = issuerParts.join(' ').replace(/\s+/g, ' ').trim();
+   }
    if (!issuer) {
      const labelled = labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
      if (labelled && /(?:УМВД|МВД|УФМС|ОТДЕЛОМ|ОТДЕЛЕНИЕМ)/i.test(labelled)) issuer = labelled;
