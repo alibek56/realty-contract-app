@@ -4,3 +4,9 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/ocr"
+  to = "https://realty-contract-app.nurmuhanovalibek.workers.dev/api/ocr"
+  status = 200
+  force = true
