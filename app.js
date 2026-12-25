@@ -174,25 +174,25 @@ function parseCandidates(text,role){
   // Адрес регистрации: распознаём адрес по подписи и по стандартному штампу.
   let address='', addressConfidence='medium';
   const cleanAddress = value => String(value||'')
-   .replace(/^\\s*(?:по\\s+адресу|адрес(?:\\s+места)?\\s+регистрации|место\\s+жительства)\\s*[:№-]?\\s*/i,'')
-   .replace(/^\\s*зарегистрирован(?:а|о)?\\b\\s*/i,'')
-   .replace(/^\\s*(?:от\\s+)?\\d{1,2}[.\\-/]\\d{1,2}[.\\-/]\\d{4}(?:\\s*г\\.?)?\\s*/i,'')
-   .replace(/\\b\\d{1,2}:\\d{2}\\b.*$/,'')
-   .replace(/\\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
+   .replace(/^\s*(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i,'')
+   .replace(/^\s*зарегистрирован(?:а|о)?\b\s*/i,'')
+   .replace(/^\s*(?:от\s+)?\d{1,2}[.\-/]\d{1,2}[.\-/]\d{4}(?:\s*г\.?)?\s*/i,'')
+   .replace(/\b\d{1,2}:\d{2}\b.*$/,'')
+   .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
   const looksLikeAddress = value =>
-   /(?:обл\\.?|область|край|республик|город|гор\\.?|г\\.|ул\\.?|улица|проспект|пер\\.?|переулок|шоссе|д\\.?|дом|кв\\.?)/i.test(value);
+   /(?:обл\.?|область|край|республик|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.?|дом|кв\.?)/i.test(value);
   const isDateLine = x =>
-   /^(?:от\\s+)?\\d{1,2}[.\\-/]\\d{1,2}[.\\-/]\\d{4}(?:\\s*г\\.?)?$/i.test(x) ||
-   /^(?:от\\s+)?\\d{1,2}\\s+[А-ЯЁа-яё]+\\s+\\d{4}\\s*г?\\.?$/i.test(x);
+   /^(?:от\s+)?\d{1,2}[.\-/]\d{1,2}[.\-/]\d{4}(?:\s*г\.?)?$/i.test(x) ||
+   /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x);
   const isStampNoise = x =>
-   /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\\s|$))/i.test(x) ||
-   /^(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\\s*МВД|МВД\\s+РОССИИ|РОССИИ\\s+ПО)/i.test(x) ||
-   /^(?:код\\s+подразделения|дата\\s+выдачи)/i.test(x) ||
-   /^\\d{1,2}:\\d{2}$/.test(x);
+   /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$))/i.test(x) ||
+   /^(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО)/i.test(x) ||
+   /^(?:код\s+подразделения|дата\s+выдачи)/i.test(x) ||
+   /^\d{1,2}:\d{2}$/.test(x);
   // Сначала используем явную подпись «по адресу».
   for(let i=0;i<lines.length && !address;i++){
    const line=lines[i];
-   const m=line.match(/(?:по\\s+адресу|адрес(?:\\s+места)?\\s+регистрации|место\\s+жительства)\\s*[:№-]?\\s*(.*)$/i);
+   const m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.*)$/i);
    if(m){
     let parts=[cleanAddress(m[1])];
     if(!parts[0] && lines[i+1]) parts=[cleanAddress(lines[i+1])];
@@ -210,17 +210,17 @@ function parseCandidates(text,role){
     for(let j=i+1;j<Math.min(lines.length,i+10);j++){
      const x=lines[j];
      if(isDateLine(x) || isStampNoise(x)) break;
-     if(/^(?:ФОТО\\s+\\d+|\\d+\\s+из\\s+\\d+)$/i.test(x)) break;
+     if(/^(?:ФОТО\s+\d+|\d+\s+из\s+\d+)$/i.test(x)) break;
      block.push(x);
     }
     const parts=block
      .map(x=>cleanAddress(x))
      .filter(x=>x && !isStampNoise(x) && looksLikeAddress(x));
-    const joined=parts.join(' ').replace(/\\s*,\\s*/g,', ').replace(/,\\s*,+/g,',').trim();
-    const hasRegion=/(?:обл\\.?|область|край|республик|автономн)/i.test(joined);
-    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|\\s)(?:ул|пр|пер)\\.?\\s)/i.test(joined);
-    const hasCity=/(?:город|гор\\.?|(?:^|[\\s:,.])г\\.)\\s*[А-ЯЁ]/i.test(joined) ||
-     /,\\s*[А-ЯЁ][А-ЯЁ -]{2,},\\s*(?:УЛ\\.?|УЛИЦА|ПР\\.?|ПЕР\\.?)/i.test(joined);
+    const joined=parts.join(' ').replace(/\s*,\s*/g,', ').replace(/,\s*,+/g,',').trim();
+    const hasRegion=/(?:обл\.?|область|край|республик|автономн)/i.test(joined);
+    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|\s)(?:ул|пр|пер)\.?\s)/i.test(joined);
+    const hasCity=/(?:город|гор\.?|(?:^|[\s:,.])г\.)\s*[А-ЯЁ]/i.test(joined) ||
+     /,\s*[А-ЯЁ][А-ЯЁ -]{2,},\s*(?:УЛ\.?|УЛИЦА|ПР\.?|ПЕР\.?)/i.test(joined);
     if(hasRegion && hasCity && hasStreet && joined.length>=12){
      address=joined; addressConfidence='high';
     }
