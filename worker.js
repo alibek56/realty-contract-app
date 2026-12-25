@@ -164,13 +164,17 @@ export default {
       const issuerStart = body.indexOf("// Орган выдачи:");
       const issuerEnd = body.indexOf("// Адрес регистрации:", issuerStart);
       if (issuerStart >= 0 && issuerEnd > issuerStart) {
-        const issuerBlock = String.raw`// Орган выдачи: извлекаем ведомство и добавляем перенесённое слово «ОБЛАСТИ».
-   const issuerStartLine = lines.findIndex(x => /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i.test(x));
+        const issuerBlock = String.raw`// Орган выдачи: начинаем с названия ведомства, отсекая предшествующий OCR-шум.
+   const issuerMarker = /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i;
    let issuer = '';
+   const issuerStartLine = lines.findIndex(x => issuerMarker.test(x));
    if (issuerStartLine >= 0) {
-     const parts = [lines[issuerStartLine]];
+     const firstLine = lines[issuerStartLine];
+     const markerMatch = firstLine.match(issuerMarker);
+     const parts = markerMatch ? [firstLine.slice(markerMatch.index).trim()] : [];
      for (let j = issuerStartLine + 1; j < Math.min(lines.length, issuerStartLine + 3); j++) {
-       if (/^(ОБЛАСТИ|КРАЯ|РЕСПУБЛИКИ)$/i.test(lines[j])) parts.push(lines[j]);
+       const next = lines[j].trim();
+       if (/^(ОБЛАСТИ|КРАЯ|РЕСПУБЛИКИ)$/i.test(next)) parts.push(next);
        else break;
      }
      issuer = parts.join(' ').replace(/\s+/g,' ').trim();
