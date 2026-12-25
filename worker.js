@@ -102,7 +102,8 @@ export default {
         ["icons/icon-512.png", "icon-512.png"]
       ],
       "/sw.js": [
-        ["realty-contract-v14-adress-fix", "realty-contract-v15-cloudflare-paths"],
+        ["realty-contract-v14-adress-fix", "realty-contract-v16-js-syntax-fix"],
+        ["realty-contract-v15-cloudflare-paths", "realty-contract-v16-js-syntax-fix"],
         ["./js/jszip.min.js", "./jszip.min.js"],
         ["./templates/cash_template.docx", "./cash_template.docx"],
         ["./templates/domclick_template.docx", "./domclick_template.docx"],
