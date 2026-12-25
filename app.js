@@ -171,101 +171,61 @@ function parseCandidates(text,role){
   }
   if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
-  // Адрес регистрации: поддерживаем стандартный штамп паспорта,
-  // в том числе «Зарегистрирован 15.06.2016 г. по адресу: ...».
+  // Адрес регистрации: распознаём адрес по подписи и по стандартному штампу.
   let address='', addressConfidence='medium';
   const cleanAddress = value => String(value||'')
-   .replace(/^\s*(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i,'')
-   .replace(/^\s*от\s+\d{2}[.\-/]\d{2}[.\-/]\d{4}\s*/i,'')
-   .replace(/^\s*\d{2}[.\-/]\d{2}[.\-/]\d{4}(?:\s*г\.?)?\s*/i,'')
-   .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
-    for(let i=0;i<lines.length && !address;i++){
-   const line=lines[i];
-
-   const looksLikeAddress = value =>
-    /(?:обл\.?|область|край|республик|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.|дом|кв\.?)/i.test(value);
-
-   let m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.*)$/i);
-
-   if(m){
-    const candidate=cleanAddress(m[1]);
-    if(candidate && looksLikeAddress(candidate)){
-     address=candidate;
-     addressConfidence='high';
-    }else if(lines[i+1]){
-     const next=cleanAddress(lines[i+1]);
-     if(next && looksLikeAddress(next)){
-      address=next;
-      addressConfidence='high';
-     }
-    }
-   }
-
-   if(!address){
-    m=line.match(/^зарегистрирован(?:а|о)?\b\s*[:№-]?\s*(.*)$/i);
-    if(m){
-     const candidate=cleanAddress(m[1]);
-     if(candidate && looksLikeAddress(candidate)){
-      address=candidate;
-      addressConfidence='high';
-     }
-    }
-   }
-
-   if(address.length<8) address='';
-  }
- // Распознавание адреса со штампа регистрации.
-  if(!address){
-   const isDateLine = x =>
-    /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x) ||
-    /^(?:от\s+)?\d{2}[.\-/]\d{2}[.\-/]\d{4}(?:\s*г\.?)?$/i.test(x);
-
-   const isRegion = x =>
-    /(?:обл\.?|область|край|республик|автономн)/i.test(x);
-
-   const isCity = x =>
-    /(?:гор\.?|(?:^|[\s:,.])г\.|город)\s*[А-ЯЁ]/i.test(x);
-
-   const isStreet = x =>
-    /(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|\s)(?:ул|пр|пер)\.?(?:\s|$))/i.test(x);
-
-   const isIssuer = x =>
-    /(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ МВД|МВД РОССИИ|РОССИИ ПО)/i.test(x);
-
-   for(let i=0;i<lines.length && !address;i++){
-    if(!isDateLine(lines[i])) continue;
-
-    const block=[];
-    for(let j=i+1;j<Math.min(lines.length,i+9);j++){
-     const x=lines[j];
-  if (
-  isIssuer(x) ||
-  /^(?:код\s+подразделения|дата\s+выдачи|паспорт\b|заверил\b|просмотр\b)/i.test(x) ||
-  /^\d{1,2}:\d{2}$/.test(x)
-) break;
-
-if (isDateLine(x)) break;
-     block.push(x);
-    }
-
-    const joined=block.join(' ').replace(/\s+/g,' ').trim();
-    const hasRegion=block.some(isRegion);
-    const hasStreet=block.some(isStreet);
-
-    // Город может быть указан без слова «город»:
-    // «ОБЛ. ОРЕНБУРГСКАЯ, ОРЕНБУРГ, УЛ. ...»
-    const hasCity=isCity(joined) ||
-     (hasRegion && /,\s*[А-ЯЁ][А-ЯЁ -]{2,},?\s*(?:УЛ\.?|УЛИЦА|ПР\.?|ПЕР\.?)/i.test(joined));
-
-    if(hasRegion && hasCity && hasStreet){
-     address=joined
-      .replace(/\s*,\s*/g, ', ')
-      .replace(/,\s*,+/g, ',')
-      .trim();
-     addressConfidence='high';
-    }
-   }
-  }
+   .replace(/^\\s*(?:по\\s+адресу|адрес(?:\\s+места)?\\s+регистрации|место\\s+жительства)\\s*[:№-]?\\s*/i,'')
+   .replace(/^\\s*зарегистрирован(?:а|о)?\\b\\s*/i,'')
+   .replace(/^\\s*(?:от\\s+)?\\d{1,2}[.\\-/]\\d{1,2}[.\\-/]\\d{4}(?:\\s*г\\.?)?\\s*/i,'')
+   .replace(/\\b\\d{1,2}:\\d{2}\\b.*$/,'')
+   .replace(/\\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
+  const looksLikeAddress = value =>
+   /(?:обл\\.?|область|край|республик|город|гор\\.?|г\\.|ул\\.?|улица|проспект|пер\\.?|переулок|шоссе|д\\.?|дом|кв\\.?)/i.test(value);
+  const isDateLine = x =>
+   /^(?:от\\s+)?\\d{1,2}[.\\-/]\\d{1,2}[.\\-/]\\d{4}(?:\\s*г\\.?)?$/i.test(x) ||
+   /^(?:от\\s+)?\\d{1,2}\\s+[А-ЯЁа-яё]+\\s+\\d{4}\\s*г?\\.?$/i.test(x);
+  const isStampNoise = x =>
+   /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\\s|$))/i.test(x) ||
+   /^(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\\s*МВД|МВД\\s+РОССИИ|РОССИИ\\s+ПО)/i.test(x) ||
+   /^(?:код\\s+подразделения|дата\\s+выдачи)/i.test(x) ||
+   /^\\d{1,2}:\\d{2}$/.test(x);
+  // Сначала используем явную подпись «по адресу».
+  for(let i=0;i<lines.length && !address;i++){
+   const line=lines[i];
+   const m=line.match(/(?:по\\s+адресу|адрес(?:\\s+места)?\\s+регистрации|место\\s+жительства)\\s*[:№-]?\\s*(.*)$/i);
+   if(m){
+    let parts=[cleanAddress(m[1])];
+    if(!parts[0] && lines[i+1]) parts=[cleanAddress(lines[i+1])];
+    const candidate=parts.join(' ').trim();
+    if(candidate.length>=8 && looksLikeAddress(candidate)){
+     address=candidate; addressConfidence='high';
+    }
+   }
+  }
+  // Затем разбираем типовой штамп: дата регистрации, регион, город, улица, дом.
+  if(!address){
+   for(let i=0;i<lines.length && !address;i++){
+    if(!isDateLine(lines[i])) continue;
+    const block=[];
+    for(let j=i+1;j<Math.min(lines.length,i+10);j++){
+     const x=lines[j];
+     if(isDateLine(x) || isStampNoise(x)) break;
+     if(/^(?:ФОТО\\s+\\d+|\\d+\\s+из\\s+\\d+)$/i.test(x)) break;
+     block.push(x);
+    }
+    const parts=block
+     .map(x=>cleanAddress(x))
+     .filter(x=>x && !isStampNoise(x) && looksLikeAddress(x));
+    const joined=parts.join(' ').replace(/\\s*,\\s*/g,', ').replace(/,\\s*,+/g,',').trim();
+    const hasRegion=/(?:обл\\.?|область|край|республик|автономн)/i.test(joined);
+    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|\\s)(?:ул|пр|пер)\\.?\\s)/i.test(joined);
+    const hasCity=/(?:город|гор\\.?|(?:^|[\\s:,.])г\\.)\\s*[А-ЯЁ]/i.test(joined) ||
+     /,\\s*[А-ЯЁ][А-ЯЁ -]{2,},\\s*(?:УЛ\\.?|УЛИЦА|ПР\\.?|ПЕР\\.?)/i.test(joined);
+    if(hasRegion && hasCity && hasStreet && joined.length>=12){
+     address=joined; addressConfidence='high';
+    }
+   }
+  }
   // Страница со штампом регистрации: берём только адрес.
   // Строка «ОТДЕЛОМ УФМС…» на этой странице относится к штампу регистрации,
   // а не к полю «Кем выдан паспорт». Это поле заполняется со страницы
