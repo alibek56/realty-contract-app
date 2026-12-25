@@ -88,32 +88,30 @@ const next = tidyPerson(lines[i + 1] || '');
     return '';
   };
 
-  let surname = personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
-  let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
-  const patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
+  let surname = personValueNearLabel(/^фамилия\\s*[:№-]?\\s*/i);
+  let name = personValueNearLabel(/^имя\\s*[:№-]?\\s*/i);
+  let patronymic = personValueNearLabel(/^отчество\\s*[:№-]?\\s*/i);
 
-  // OCR иногда склеивает фамилию и имя в строку после подписи «Фамилия».
-  if (surname && !name && patronymic) {
-    const tokens = tidyPerson(surname).split(/\s+/).filter(Boolean);
-    if (tokens.length >= 2) {
-      surname = tokens.shift();
-      name = tokens.join(' ');
+  // Имя в паспорте часто находится отдельной строкой между метками.
+  const surnameLabelIndex = lines.findIndex(x => /^фамилия\\b/i.test(x));
+  const patronymicLabelIndex = lines.findIndex((x,i) => i > surnameLabelIndex && /^отчество\\b/i.test(x));
+  const isPersonLine = value => {
+    const v = tidyPerson(value);
+    return v.length > 1 && /^[А-ЯЁ -]+$/i.test(v) &&
+      !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|МУЖ|ЖЕН|ДАТА|МЕСТО|РОЖДЕНИЯ)$/i.test(v);
+  };
+  if (surnameLabelIndex >= 0 && patronymicLabelIndex > surnameLabelIndex) {
+    const between = lines.slice(surnameLabelIndex + 1, patronymicLabelIndex);
+    const values = between.map(tidyPerson).filter(isPersonLine);
+    if (!surname && values.length) surname = values[0];
+    if (!name && values.length >= 2) name = values[1];
+    if (!name && values.length === 1 && values[0] !== tidyPerson(surname)) name = values[0];
+    if (!patronymic && lines[patronymicLabelIndex + 1] && isPersonLine(lines[patronymicLabelIndex + 1])) {
+      patronymic = tidyPerson(lines[patronymicLabelIndex + 1]);
     }
   }
 
-  // Имя иногда идёт отдельной строкой между фамилией и отчеством без подписи «Имя».
-  if (!name && surname && patronymic) {
-    const surnameIndex = lines.findIndex(x => tidyPerson(x) === tidyPerson(surname));
-    const patronymicIndex = lines.findIndex((x,i) => i > surnameIndex && /^отчество\b/i.test(x));
-    if (surnameIndex >= 0 && patronymicIndex > surnameIndex) {
-      const middle = lines.slice(surnameIndex + 1, patronymicIndex).map(tidyPerson)
-        .filter(x => x.length > 1 && !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|ДАТА|МЕСТО)$/i.test(x));
-      if (middle.length === 1) name = middle[0];
-    }
-  }
   const parts = [surname, name, patronymic].map(tidyPerson);
-  // В некоторых шаблонах продавец хранится только в родительном падеже.
-  // Показываем распознанное ФИО кандидатом для ручной проверки, не меняя падеж автоматически.
   const personField = hasField(prefix + 'name')
     ? prefix + 'name'
     : (role === 'seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
