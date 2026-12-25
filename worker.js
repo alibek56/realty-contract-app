@@ -161,29 +161,7 @@ export default {
         body = body.slice(0, fioStart) + fioBlock + body.slice(fioEnd);
       }
 
-      const issuerStart = body.indexOf("// Орган выдачи:");
-      const issuerEnd = body.indexOf("// Адрес регистрации:", issuerStart);
-      if (issuerStart >= 0 && issuerEnd > issuerStart) {
-        const issuerBlock = String.raw`// Орган выдачи: начинаем с названия ведомства, отсекая предшествующий OCR-шум.
-   const issuerMarker = /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i;
-   let issuer = '';
-   const issuerStartLine = lines.findIndex(x => issuerMarker.test(x));
-   if (issuerStartLine >= 0) {
-     const firstLine = lines[issuerStartLine];
-     const markerMatch = firstLine.match(issuerMarker);
-     const parts = markerMatch ? [firstLine.slice(markerMatch.index).trim()] : [];
-     for (let j = issuerStartLine + 1; j < Math.min(lines.length, issuerStartLine + 3); j++) {
-       const next = lines[j].trim();
-       if (/^(ОБЛАСТИ|КРАЯ|РЕСПУБЛИКИ)$/i.test(next)) parts.push(next);
-       else break;
-     }
-     issuer = parts.join(' ').replace(/\s+/g,' ').trim();
-   }
-   if (issuer.length > 8) add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
-  `;
-        body = body.slice(0, issuerStart) + issuerBlock + body.slice(issuerEnd);
-      }
     }
 
     const headers = new Headers(asset.headers);
