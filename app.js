@@ -72,9 +72,9 @@ function parseCandidates(text,role){
  if(['seller','buyer','representative'].includes(role)){
   // Устойчивое извлечение ФИО: OCR может вернуть паспортные подписи
   // и значения как отдельными строками, так и одной склеенной строкой.
-  const flatPersonText = lines.join(' ').replace(/\\s+/g, ' ');
+  const flatPersonText = lines.join(' ').replace(/\s+/g, ' ');
   const tokenAfter = label => {
-    const re = new RegExp(label + String.raw`\\s*[:№-]?\\s*([А-ЯЁ][А-ЯЁ-]*)`, 'i');
+    const re = new RegExp(label + '\\s*[:№-]?\\s*([А-ЯЁ][А-ЯЁ-]*)', 'i');
     return (flatPersonText.match(re) || [,''])[1] || '';
   };
   let surname = tokenAfter('фамилия');
@@ -84,7 +84,7 @@ function parseCandidates(text,role){
   // В стандартном паспорте имя часто стоит между фамилией и отчеством,
   // но отдельной подписи «Имя» нет.
   if (!name) {
-    const between = flatPersonText.match(/фамилия\\s*[:№-]?\\s*[А-ЯЁ][А-ЯЁ-]*([\\s\\S]*?)отчество\\s*[:№-]?/i);
+    const between = flatPersonText.match(/фамилия\s*[:№-]?\s*[А-ЯЁ][А-ЯЁ-]*([\s\S]*?)отчество\s*[:№-]?/i);
     if (between) {
       const words = tidyPerson(between[1]).split(' ').filter(Boolean)
         .filter(x => !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|МУЖ|ЖЕН|ДАТА|МЕСТО|РОЖДЕНИЯ)$/i.test(x));
@@ -104,9 +104,9 @@ function parseCandidates(text,role){
     }
     return '';
   };
-  if (!surname) surname=personValueNearLabel(/^фамилия\\s*[:№-]?\\s*/i);
-  if (!name) name=personValueNearLabel(/^имя\\s*[:№-]?\\s*/i);
-  if (!patronymic) patronymic=personValueNearLabel(/^отчество\\s*[:№-]?\\s*/i);
+  if (!surname) surname=personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
+  if (!name) name=personValueNearLabel(/^имя\s*[:№-]?\s*/i);
+  if (!patronymic) patronymic=personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
 
   const parts=[surname,name,patronymic].map(tidyPerson);
   const personField=hasField(prefix+'name')
@@ -116,11 +116,11 @@ function parseCandidates(text,role){
   if(personField && parts.every(x=>x.length>1)) {
     add('Фамилия, имя, отчество',personField,parts.join(' '),personConfidence);
   } else {
-    const fio=tidyPerson(labelledValue(lines,/^(?:ф\\.?\\s*и\\.?\\s*о\\.?|фио)\\s*[:№-]?\\s*/i));
+    const fio=tidyPerson(labelledValue(lines,/^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
     if(personField && fio.split(' ').length===3 && fio.length>8) add('Фамилия, имя, отчество',personField,fio,personConfidence);
   }
 
-  // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
+// Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
   let dob='';
   let mrz=all.match(/RUS(\d{6})[0-9][MF<]/i);
   if(mrz){
