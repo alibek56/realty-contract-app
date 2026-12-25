@@ -93,7 +93,9 @@ export default {
       ],
       "/app.js": [
         ["templates/cash_template.docx", "./cash_template.docx"],
-        ["templates/domclick_template.docx", "./domclick_template.docx"]
+        ["templates/domclick_template.docx", "./domclick_template.docx"],
+        [String.raw`    const hasCity=/(?:город|гор\\\\.?|(?:^|[\\\\s:,.])г\\\\.)\\\\s*[А-ЯЁ]/i.test(joined) ||\\\\n     /(?:^|\\\\s)[А-ЯЁ][А-ЯЁ -]{2,}\\\\s*,\\\\s*(?:УЛ\\\\.?|УЛИЦА|ПР\\\\.?|ПЕР\\\\.?)/i.test(joined);`, String.raw`    const hasCity=/(?:город|гор\.?|(?:^|[\s:,.])г\.)\s*[А-ЯЁ]/i.test(joined) ||
+     /(?:^|\s)[А-ЯЁ][А-ЯЁ -]{2,}\s*,\s*(?:УЛ\.?|УЛИЦА|ПР\.?|ПЕР\.?)/i.test(joined);`]
       ],
       "/manifest.webmanifest": [
         ["icons/icon-192.png", "icon-192.png"],
