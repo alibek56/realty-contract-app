@@ -132,7 +132,7 @@ export default {
 
   // OCR иногда склеивает фамилию и имя в строку после подписи «Фамилия».
   if (surname && !name && patronymic) {
-    const tokens = tidyPerson(surname).split(/\\s+/).filter(Boolean);
+    const tokens = tidyPerson(surname).split(/\s+/).filter(Boolean);
     if (tokens.length >= 2) {
       surname = tokens.shift();
       name = tokens.join(' ');
