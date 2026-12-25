@@ -91,22 +91,26 @@ function parseCandidates(text,role){
   };
 
   let surname = personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
-  let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
-  const patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
+  let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
+  const patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
 
-  const parts = [surname, name, patronymic].map(tidyPerson);
-
-  if (parts.every(x => x.length > 1)) {
-    add('Фамилия, имя, отчество', prefix + 'name', parts.join(' '));
-  } else {
-    const fio = tidyPerson(
-      labelledValue(lines, /^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i)
-    );
-
-    if (fio.split(' ').length === 3 && fio.length > 8) {
-      add('Фамилия, имя, отчество', prefix + 'name', fio, 'medium');
-    }
-  }
+  // Имя иногда идёт отдельной строкой между фамилией и отчеством без подписи «Имя».
+  if (!name && surname && patronymic) {
+    const surnameIndex = lines.findIndex(x => tidyPerson(x) === tidyPerson(surname));
+    const patronymicIndex = lines.findIndex((x,i) => i > surnameIndex && /^отчество\b/i.test(x));
+    if (surnameIndex >= 0 && patronymicIndex > surnameIndex) {
+      const middle = lines.slice(surnameIndex + 1, patronymicIndex).map(tidyPerson)
+        .filter(x => x.length > 1 && !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|ДАТА|МЕСТО)$/i.test(x));
+      if (middle.length === 1) name = middle[0];
+    }
+  }
+  const parts = [surname, name, patronymic].map(tidyPerson);
+  if (parts.every(x => x.length > 1)) {
+    add('Фамилия, имя, отчество', prefix + 'name', parts.join(' '));
+  } else {
+    const fio = tidyPerson(labelledValue(lines, /^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
+    if (fio.split(' ').length === 3 && fio.length > 8) add('Фамилия, имя, отчество', prefix + 'name', fio, 'medium');
+  }
 
   // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
   let dob='';
@@ -159,17 +163,14 @@ function parseCandidates(text,role){
   m=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
   if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
 
-  // Орган выдачи: сначала ищем стандартную подпись.
-  let issuer=labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
-
-  // На паспорте РФ название органа часто находится вверху без подписи.
-  if(!issuer){
-   const issueIndex=lines.findIndex(x=>/дата\s+выдачи/i.test(x));
-   const topLines=lines.slice(0,issueIndex>=0?issueIndex:10);
-   issuer=topLines.filter(x=>/(?:УМВД|МВД|РОССИИ|ОБЛАСТИ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ)/i.test(x)).join(' ');
-   issuer=issuer.replace(/\s+/g,' ').trim();
-  }
-  if(issuer && issuer.length>8)add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
+  // Орган выдачи: берём строки с явным названием ведомства, не подмешивая OCR-шум.
+   const issuerLines = lines.filter(x => /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i.test(x));
+   let issuer = issuerLines.join(' ').replace(/\s+/g,' ').trim();
+   if (!issuer) {
+     const labelled = labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
+     if (labelled && /(?:УМВД|МВД|УФМС|ОТДЕЛОМ|ОТДЕЛЕНИЕМ)/i.test(labelled)) issuer = labelled;
+   }
+   if (issuer && issuer.length > 8) add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
   // Адрес регистрации: распознаём адрес по подписи и по стандартному штампу.
   let address='', addressConfidence='medium';
