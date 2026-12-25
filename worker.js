@@ -130,6 +130,15 @@ export default {
   let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
   const patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
 
+  // OCR иногда склеивает фамилию и имя в строку после подписи «Фамилия».
+  if (surname && !name && patronymic) {
+    const tokens = tidyPerson(surname).split(/\s+/).filter(Boolean);
+    if (tokens.length >= 2) {
+      surname = tokens.shift();
+      name = tokens.join(' ');
+    }
+  }
+
   // Имя без подписи «Имя» часто находится отдельной строкой между фамилией и отчеством.
   if (!name && surname && patronymic) {
     const surnameIndex = lines.findIndex(x => tidyPerson(x) === tidyPerson(surname));
