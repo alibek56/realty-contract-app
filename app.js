@@ -82,15 +82,7 @@ function parseCandidates(text,role){
       );
       if (inline.length > 1) return inline;
 
-      const previous = tidyPerson(lines[i - 1] || '');
-      if (
-        previous.length > 1 &&
-        !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|ДАТА|МЕСТО)$/i.test(previous)
-      ) {
-        return previous;
-      }
-
-      const next = tidyPerson(lines[i + 1] || '');
+const next = tidyPerson(lines[i + 1] || '');
       if (next.length > 1) return next;
     }
     return '';
