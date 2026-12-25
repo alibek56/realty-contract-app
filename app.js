@@ -302,16 +302,16 @@ function detectRegistrationPage(text,candidates=[]){
 
  // Страница с реквизитами паспорта не должна классифицироваться как
  // страница регистрации только из-за даты, региона, города и штампа МВД.
- const passportPage=/(?:ФАМИЛИЯ|ОТЧЕСТВО|ДАТА\\s+ВЫДАЧИ|КОД\\s+ПОДРАЗДЕЛЕНИЯ|RUS\\s*\\d{6})/i.test(value);
+ const passportPage=/(?:ФАМИЛИЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|RUS\s*\d{6})/i.test(value);
  if(passportPage)return false;
 
- const explicit=/(?:ЗАРЕГИСТРИРОВАН|ПО\\s+МЕСТУ\\s+ЖИТЕЛЬСТВА|АДРЕС\\s+(?:МЕСТА\\s+)?РЕГИСТРАЦИИ|МЕСТО\\s+ЖИТЕЛЬСТВА|ПО\\s+АДРЕСУ|РЕГИСТРАЦИОННОГО\\s+УЧЕТА)/i.test(value);
+ const explicit=/(?:ЗАРЕГИСТРИРОВАН|ПО\s+МЕСТУ\s+ЖИТЕЛЬСТВА|АДРЕС\s+(?:МЕСТА\s+)?РЕГИСТРАЦИИ|МЕСТО\s+ЖИТЕЛЬСТВА|ПО\s+АДРЕСУ|РЕГИСТРАЦИОННОГО\s+УЧЕТА)/i.test(value);
  if(explicit)return true;
 
- const date=/(?:\\b\\d{2}[.\\-/]\\d{2}[.\\-/]\\d{4}\\b|\\b\\d{1,2}\\s+[А-ЯЁ]+\\s+\\d{4}\\s*Г?\\.?)/i.test(value);
- const region=/(?:ОБЛ\\.?|ОБЛАСТЬ|КРАЙ|РЕСПУБЛИК|АВТОНОМН)/i.test(value);
- const city=/(?:ГОР\\.?|(?:^|[\\s:,.])Г\\.|ГОРОД)\\s*[А-ЯЁ]/im.test(value);
- const street=/(?:УЛИЦА|ПРОСПЕКТ|ПЕРЕУЛОК|БУЛЬВАР|ШОССЕ|НАБЕРЕЖНАЯ|(?:^|\\s)УЛ\\.?\\s*[А-ЯЁ])/im.test(value);
+ const date=/(?:\b\d{2}[.\-/]\d{2}[.\-/]\d{4}\b|\b\d{1,2}\s+[А-ЯЁ]+\s+\d{4}\s*Г?\.?)/i.test(value);
+ const region=/(?:ОБЛ\.?|ОБЛАСТЬ|КРАЙ|РЕСПУБЛИК|АВТОНОМН)/i.test(value);
+ const city=/(?:ГОР\.?|(?:^|[\s:,.])Г\.|ГОРОД)\s*[А-ЯЁ]/im.test(value);
+ const street=/(?:УЛИЦА|ПРОСПЕКТ|ПЕРЕУЛОК|БУЛЬВАР|ШОССЕ|НАБЕРЕЖНАЯ|(?:^|\s)УЛ\.?\s*[А-ЯЁ])/im.test(value);
  const addressFound=candidates.some(x=>x.key.endsWith('_reg_address'));
  return addressFound || (date && region && city && street);
 }
