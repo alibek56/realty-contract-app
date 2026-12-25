@@ -150,6 +150,7 @@ export default {
 
   `;
         body = body.slice(0, fioStart) + fioBlock + body.slice(fioEnd);
+      }
 
       const issuerStart = body.indexOf("// Орган выдачи:");
       const issuerEnd = body.indexOf("// Адрес регистрации:", issuerStart);
