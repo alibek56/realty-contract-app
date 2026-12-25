@@ -90,30 +90,28 @@ const next = tidyPerson(lines[i + 1] || '');
 
   let surname = personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
   let name = personValueNearLabel(/^имя\s*[:№-]?\s*/i);
-  const patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
+  let patronymic = personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
 
-  // OCR иногда склеивает фамилию и имя в строку после подписи «Фамилия».
-  if (surname && !name && patronymic) {
-    const tokens = tidyPerson(surname).split(/\s+/).filter(Boolean);
-    if (tokens.length >= 2) {
-      surname = tokens.shift();
-      name = tokens.join(' ');
+  // Имя в паспорте часто находится отдельной строкой между метками.
+  const surnameLabelIndex = lines.findIndex(x => /^фамилия\b/i.test(x));
+  const patronymicLabelIndex = lines.findIndex((x,i) => i > surnameLabelIndex && /^отчество\b/i.test(x));
+  const isPersonLine = value => {
+    const v = tidyPerson(value);
+    return v.length > 1 && /^[А-ЯЁ -]+$/i.test(v) &&
+      !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|МУЖ|ЖЕН|ДАТА|МЕСТО|РОЖДЕНИЯ)$/i.test(v);
+  };
+  if (surnameLabelIndex >= 0 && patronymicLabelIndex > surnameLabelIndex) {
+    const between = lines.slice(surnameLabelIndex + 1, patronymicLabelIndex);
+    const values = between.map(tidyPerson).filter(isPersonLine);
+    if (!surname && values.length) surname = values[0];
+    if (!name && values.length >= 2) name = values[1];
+    if (!name && values.length === 1 && values[0] !== tidyPerson(surname)) name = values[0];
+    if (!patronymic && lines[patronymicLabelIndex + 1] && isPersonLine(lines[patronymicLabelIndex + 1])) {
+      patronymic = tidyPerson(lines[patronymicLabelIndex + 1]);
     }
   }
 
-  // Имя иногда идёт отдельной строкой между фамилией и отчеством без подписи «Имя».
-  if (!name && surname && patronymic) {
-    const surnameIndex = lines.findIndex(x => tidyPerson(x) === tidyPerson(surname));
-    const patronymicIndex = lines.findIndex((x,i) => i > surnameIndex && /^отчество\b/i.test(x));
-    if (surnameIndex >= 0 && patronymicIndex > surnameIndex) {
-      const middle = lines.slice(surnameIndex + 1, patronymicIndex).map(tidyPerson)
-        .filter(x => x.length > 1 && !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|ДАТА|МЕСТО)$/i.test(x));
-      if (middle.length === 1) name = middle[0];
-    }
-  }
   const parts = [surname, name, patronymic].map(tidyPerson);
-  // В некоторых шаблонах продавец хранится только в родительном падеже.
-  // Показываем распознанное ФИО кандидатом для ручной проверки, не меняя падеж автоматически.
   const personField = hasField(prefix + 'name')
     ? prefix + 'name'
     : (role === 'seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
@@ -121,7 +119,7 @@ const next = tidyPerson(lines[i + 1] || '');
   if (personField && parts.every(x => x.length > 1)) {
     add('Фамилия, имя, отчество', personField, parts.join(' '), personConfidence);
   } else {
-    const fio = tidyPerson(labelledValue(lines, /^(?:ф\\.?\\s*и\\.?\\s*о\\.?|фио)\\s*[:№-]?\\s*/i));
+    const fio = tidyPerson(labelledValue(lines, /^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
     if (personField && fio.split(' ').length === 3 && fio.length > 8) {
       add('Фамилия, имя, отчество', personField, fio, personConfidence);
     }
@@ -300,21 +298,22 @@ const next = tidyPerson(lines[i + 1] || '');
  return found;
 }
 function detectRegistrationPage(text,candidates=[]){
- const value=String(text||'').replace(/Ё/g,'Е').toUpperCase();
- const explicit=/(?:ЗАРЕГИСТРИРОВАН|ПО\s+МЕСТУ\s+ЖИТЕЛЬСТВА|АДРЕС\s+(?:МЕСТА\s+)?РЕГИСТРАЦИИ|МЕСТО\s+ЖИТЕЛЬСТВА|ПО\s+АДРЕСУ|РЕГИСТРАЦИОННОГО\s+УЧЕТА)/i.test(value);
+ const value=String(text||'').replace(/Ё/g,'Е').toUpperCase();
 
- // Основная страница паспорта не является страницей регистрации.
- const passportPage=/(?:ФАМИЛИЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|RUS\s*\d{6})/i.test(value);
- if(passportPage && !explicit)return false;
+ // Страница с реквизитами паспорта не должна классифицироваться как
+ // страница регистрации только из-за даты, региона, города и штампа МВД.
+ const passportPage=/(?:ФАМИЛИЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|RUS\s*\d{6})/i.test(value);
+ if(passportPage)return false;
 
- const date=/(?:\b\d{2}[.\-/]\d{2}[.\-/]\d{4}\b|\b\d{1,2}\s+[А-ЯЁ]+\s+\d{4}\s*Г?\.?)/i.test(value);
- const region=/(?:ОБЛ\.?|ОБЛАСТЬ|КРАЙ|РЕСПУБЛИК|АВТОНОМН)/i.test(value);
- const city=/(?:ГОР\.?|(?:^|[\s:,.])Г\.|ГОРОД)\s*[А-ЯЁ]/im.test(value);
- const street=/(?:УЛИЦА|ПРОСПЕКТ|ПЕРЕУЛОК|БУЛЬВАР|ШОССЕ|НАБЕРЕЖНАЯ|(?:^|\s)УЛ\.?\s*[А-ЯЁ])/im.test(value);
- const stampIssuer=/(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ)/i.test(value);
- const addressFound=candidates.some(x=>x.key.endsWith('_reg_address'));
+ const explicit=/(?:ЗАРЕГИСТРИРОВАН|ПО\s+МЕСТУ\s+ЖИТЕЛЬСТВА|АДРЕС\s+(?:МЕСТА\s+)?РЕГИСТРАЦИИ|МЕСТО\s+ЖИТЕЛЬСТВА|ПО\s+АДРЕСУ|РЕГИСТРАЦИОННОГО\s+УЧЕТА)/i.test(value);
+ if(explicit)return true;
 
- return addressFound || explicit || (date && region && city && street) || (date && region && city && stampIssuer);
+ const date=/(?:\b\d{2}[.\-/]\d{2}[.\-/]\d{4}\b|\b\d{1,2}\s+[А-ЯЁ]+\s+\d{4}\s*Г?\.?)/i.test(value);
+ const region=/(?:ОБЛ\.?|ОБЛАСТЬ|КРАЙ|РЕСПУБЛИК|АВТОНОМН)/i.test(value);
+ const city=/(?:ГОР\.?|(?:^|[\s:,.])Г\.|ГОРОД)\s*[А-ЯЁ]/im.test(value);
+ const street=/(?:УЛИЦА|ПРОСПЕКТ|ПЕРЕУЛОК|БУЛЬВАР|ШОССЕ|НАБЕРЕЖНАЯ|(?:^|\s)УЛ\.?\s*[А-ЯЁ])/im.test(value);
+ const addressFound=candidates.some(x=>x.key.endsWith('_reg_address'));
+ return addressFound || (date && region && city && street);
 }
 function setFieldIfEmpty(key,value){const input=formRoot.querySelector(`[data-key="${CSS.escape(key)}"]`);if(!input)return false;const issuerKey=key.endsWith('_passport_issuer');const marker=/(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i;const old=input.value.trim();const oldMarker=issuerKey?old.match(marker):null;const hasOcrValue=input.dataset.ocrFilled==='1';const contaminatedIssuer=issuerKey&&oldMarker&&oldMarker.index>0;if(issuerKey){const match=String(value||'').match(marker);value=match?String(value).slice(match.index).trim():'';if(!value)return false}if(!old||hasOcrValue||contaminatedIssuer){input.value=value;input.dataset.ocrFilled='1';return true}return false}
  function showCandidates(text,role){
