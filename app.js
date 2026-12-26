@@ -173,6 +173,11 @@ function parseCandidates(text,role,options={}){
     // Keep patronymic from the Cyrillic «Отчество» label; never use a clipped MRZ tail.
   }
 
+  // Дополнительный разбор, когда Yandex Cloud склеивает подписи и значения в одну строку.
+  const labelledFio = flatPersonText.match(/фамилия\s*[:№-]?\s*([А-ЯЁ-]{2,})[\s,;]+имя\s*[:№-]?\s*([А-ЯЁ-]{2,})[\s,;]+отчество\s*[:№-]?\s*([А-ЯЁ-]{2,})/i);
+  const valueBeforeFioLabels = flatPersonText.match(/([А-ЯЁ-]{2,})\s+фамилия\s+([А-ЯЁ-]{2,})\s+имя\s+([А-ЯЁ-]{2,})\s+отчество/i);
+  const fioMatch=labelledFio||valueBeforeFioLabels;
+  if(fioMatch){if(!surname)surname=cleanNameToken(fioMatch[1]);if(!name)name=cleanNameToken(fioMatch[2]);if(!patronymic)patronymic=cleanNameToken(fioMatch[3]);}
   const personField=hasField(prefix+'name')
     ? prefix+'name'
     : (role==='seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
@@ -267,68 +272,38 @@ function parseCandidates(text,role,options={}){
    }
    if (issuer && issuer.length > 8) add('Кем выдан паспорт',prefix+'passport_issuer',issuer);
 
-  // Адрес регистрации: распознаём адрес по подписи и по стандартному штампу.
+  // Адрес регистрации: сохраняем многострочные фрагменты целиком, включая части названия местности.
   let address='', addressConfidence='medium';
   const cleanAddress = value => String(value||'')
    .replace(/^\s*(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*/i,'')
    .replace(/^\s*зарегистрирован(?:а|о)?\b\s*/i,'')
-   .replace(/^\s*(?:от\s+)?\d{1,2}[.\-/]\d{1,2}[.\-/]\d{4}(?:\s*г\.?)?\s*/i,'')
+   .replace(/^\s*(?:от\s+)?\d{1,2}[-./]\d{1,2}[-./]\d{4}(?:\s*г\.?)?\s*/i,'')
    .replace(/\b\d{1,2}:\d{2}\b.*$/,'')
    .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
-  const looksLikeAddress = value =>
-   /(?:обл\.?|область|край|республик|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.?|дом|кв\.?|село|деревн|пос[её]лок|(?:^|[\s,])с\.?)/i.test(value);
-  const isDateLine = x =>
-   /^(?:от\s+)?\d{1,2}[.\-/]\d{1,2}[.\-/]\d{4}(?:\s*г\.?)?$/i.test(x) ||
-   /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x);
-  const isStampNoise = x =>
-   /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$))/i.test(x) ||
-   /^(?:ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО)/i.test(x) ||
-   /^(?:код\s+подразделения|дата\s+выдачи)/i.test(x) ||
-   /^\d{1,2}:\d{2}$/.test(x);
-  // Сначала используем явную подпись «по адресу».
-  for(let i=0;i<lines.length && !address;i++){
-   const line=lines[i];
-   const m=line.match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.*)$/i);
-   if(m){
-    let parts=[cleanAddress(m[1])];
-    if(!parts[0] && lines[i+1]) parts=[cleanAddress(lines[i+1])];
-    const candidate=parts.join(' ').trim();
-    if(candidate.length>=8 && looksLikeAddress(candidate)){
-     address=candidate; addressConfidence='high';
-    }
-   }
+  const isDateLine = x => /^(?:от\s+)?\d{1,2}[-./]\d{1,2}[-./]\d{4}(?:\s*г\.?)?$/i.test(x) || /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x);
+  const stopAddressLine = x => /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$)|ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|КЕМ\s+ВЫДАН|СЕРИЯ|НОМЕР\s+ПАСПОРТА|ЛИЧНЫЙ\s+КОД|ПОДПИСЬ|ПЕЧАТЬ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО)/i.test(x) || /^\d{1,2}:\d{2}$/.test(x);
+  const collectAddress = (start, first='') => {
+   const parts=[];if(cleanAddress(first))parts.push(cleanAddress(first));
+   for(let j=start;j<Math.min(lines.length,start+8);j++){const raw=lines[j];if(isDateLine(raw)||stopAddressLine(raw))break;const part=cleanAddress(raw);if(part&&/[А-ЯЁа-яё]/.test(part))parts.push(part);}
+   return parts.join(' ').replace(/\s*,\s*/g,', ').replace(/,\s*,+/g,',').replace(/\s+/g,' ').trim();
+  };
+  const looksLikeAddress = value => /(?:обл\.?|область|край|республик|автономн|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.?|дом|кв\.?|село|деревн|пос[её]лок|южный\s+урал)/i.test(value);
+  // Явная подпись: берём и следующие строки, пока не встретили другое поле.
+  for(let i=0;i<lines.length&&!address;i++){
+   const m=lines[i].match(/(?:по\s+адресу|адрес(?:\s+места)?\s+регистрации|место\s+жительства)\s*[:№-]?\s*(.*)$/i);
+   if(!m)continue;const candidate=collectAddress(i+1,m[1]);
+   if(candidate.length>=8&&looksLikeAddress(candidate)){address=candidate;addressConfidence=/(?:д\.?|дом)\s*(?:№\s*)?\d+/i.test(candidate)?'high':'medium';}
   }
-  // Затем разбираем типовой штамп: дата регистрации, регион, город, улица, дом.
+  // Штамп после даты: не отбрасываем самостоятельные строки «ЮЖНЫЙ» и «УРАЛ».
   if(!address){
-   for(let i=0;i<lines.length && !address;i++){
-    if(!isDateLine(lines[i])) continue;
-    const block=[];
-    for(let j=i+1;j<Math.min(lines.length,i+10);j++){
-     const x=lines[j];
-     if(isDateLine(x) || isStampNoise(x)) break;
-     if(/^(?:ФОТО\s+\d+|\d+\s+из\s+\d+)$/i.test(x)) break;
-     block.push(x);
-    }
-    const parts=block
-     .map(x=>cleanAddress(x))
-     .filter(x=>x && !isStampNoise(x) && looksLikeAddress(x));
-    const joined=parts.join(' ').replace(/\s*,\s*/g,', ').replace(/,\s*,+/g,',').trim();
-    const hasRegion=/(?:обл\.?|область|край|республик|автономн)/i.test(joined);
-    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\s,])(?:ул|пр|пер)\.?(?:[\s,]|$))/i.test(joined);
-    const hasCity=/(?:город|гор\.?|(?:^|[\s:,.])г\.)\s*[А-ЯЁ]/i.test(joined) ||
-     /(?:село|деревн|пос[её]лок|пгт|район|р-н|(?:^|[\s:,.])с\.)/i.test(joined) ||
-     /(?:^|\s)[А-ЯЁ][А-ЯЁ -]{2,}\s*,\s*(?:УЛ\.?|УЛИЦА|ПР\.?|ПЕР\.?)/i.test(joined);
-    const district=block.some(x=>/^[А-ЯЁ-]{6,}(?:СКИЙ|СКОГО|СКАЯ)$/i.test(x));
-    if(hasRegion && (hasCity||district) && hasStreet && joined.length>=12){
-     address=joined;
-     const hasHouseNumber=/(?:д\.?|дом)\s*(?:№\s*)?\d+/i.test(joined);
-     const deregistered=/СНЯТ\s+С\s+РЕГИСТРАЦИОННОГО\s+УЧЕТА/i.test(all);
-     addressConfidence=hasHouseNumber&&!deregistered?'high':'medium';
-    }
+   for(let i=0;i<lines.length&&!address;i++){if(!isDateLine(lines[i]))continue;const candidate=collectAddress(i+1);
+    const hasRegion=/(?:обл\.?|область|край|республик|автономн)/i.test(candidate);
+    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\s,])(?:ул|пр|пер)\.?(?:[\s,]|$))/i.test(candidate);
+    const hasLocality=/(?:город|гор\.?|(?:^|[\s:,.])г\.)\s*[А-ЯЁ]|(?:село|деревн|пос[её]лок|пгт|район|р-н|(?:^|[\s:,.])с\.)|южный\s+урал/i.test(candidate);
+    if(candidate.length>=12&&hasRegion&&hasStreet&&hasLocality){address=candidate;const hasHouse=/(?:д\.?|дом)\s*(?:№\s*)?\d+/i.test(candidate);const deregistered=/СНЯТ\s+С\s+РЕГИСТРАЦИОННОГО\s+УЧЕТА/i.test(all);addressConfidence=hasHouse&&!deregistered?'high':'medium';}
    }
   }
-  // Паспорт и штамп регистрации могут находиться на разных страницах одного PDF; сохраняем оба поля.
-  if(address && address.length>8){add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);}
+  if(address&&address.length>8)add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
  }
 
  if(role==='property'){
