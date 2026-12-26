@@ -115,10 +115,10 @@ function parseCandidates(text,role){
     : (role==='seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
   const personConfidence=personField==='seller_name_genitive'?'medium':'high';
   if(personField && parts.every(x=>x.length>1)) {
+    // Never guess FIO order from an unstructured OCR line: some passport scans
+    // are returned as "имя отчество фамилия". Only labelled surname/name/patronymic
+    // values are safe to assemble into the contract field.
     add('Фамилия, имя, отчество',personField,parts.join(' '),personConfidence);
-  } else {
-    const fio=tidyPerson(labelledValue(lines,/^(?:ф\.?\s*и\.?\s*о\.?|фио)\s*[:№-]?\s*/i));
-    if(personField && fio.split(' ').length===3 && fio.length>8) add('Фамилия, имя, отчество',personField,fio,personConfidence);
   }
 
 // Дата рождения: сначала проверяем машиносчитываемую строку паспорта.
