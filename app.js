@@ -158,8 +158,9 @@ function parseCandidates(text,role,options={}){
   }
   // Prefer the machine-readable passport zone for surname and given name.
   // OCR often shifts the captions «Имя» / «Отчество» on photographed passports.
-  const mrzLine=lines.find(x=>/P[N<]?RUS[A-Z<]{8,}/i.test(x));
-  const mrzMatch=mrzLine&&mrzLine.match(/P[N<]?RUS([A-Z<]{8,})/i);
+  // MRZ may be split or spaced by OCR. Normalize whitespace before searching.
+  const mrzSource=all.replace(/\s+/g,'');
+  const mrzMatch=mrzSource.match(/P[N<]?RUS([A-Z<]{8,})/i);
   if(mrzMatch){
     const nameParts=mrzMatch[1].split('<<');
     const mrzSurname=(nameParts[0]||'').replace(/</g,'').trim();
@@ -168,16 +169,10 @@ function parseCandidates(text,role,options={}){
       const map={A:'А',B:'Б',C:'К',D:'Д',E:'Е',F:'Ф',G:'Г',H:'Х',I:'И',J:'Ж',K:'К',L:'Л',M:'М',N:'Н',O:'О',P:'П',Q:'К',R:'Р',S:'С',T:'Т',U:'У',V:'В',W:'В',X:'КС',Y:'Ы',Z:'З'};
       return value.split('').map(ch=>map[ch]||'').join('');
     };
-    if(/^[A-Z]{3,}$/i.test(mrzSurname))surname=transliterate(mrzSurname);
-    if(given[0]&&/^[A-Z]{3,}$/i.test(given[0]))name=transliterate(given[0]);
-    // Keep patronymic from the Cyrillic «Отчество» label; never use a clipped MRZ tail.
+    if(!surname&&/^[A-Z]{3,}$/i.test(mrzSurname))surname=transliterate(mrzSurname);
+    if(!name&&given[0]&&/^[A-Z]{3,}$/i.test(given[0]))name=transliterate(given[0]);
+    if(!patronymic&&given[1]&&/^[A-Z]{3,}$/i.test(given[1]))patronymic=transliterate(given[1]);
   }
-
-  // Дополнительный разбор, когда Yandex Cloud склеивает подписи и значения в одну строку.
-  const labelledFio = flatPersonText.match(/фамилия\s*[:№-]?\s*([А-ЯЁ-]{2,})[\s,;]+имя\s*[:№-]?\s*([А-ЯЁ-]{2,})[\s,;]+отчество\s*[:№-]?\s*([А-ЯЁ-]{2,})/i);
-  const valueBeforeFioLabels = flatPersonText.match(/([А-ЯЁ-]{2,})\s+фамилия\s+([А-ЯЁ-]{2,})\s+имя\s+([А-ЯЁ-]{2,})\s+отчество/i);
-  const fioMatch=labelledFio||valueBeforeFioLabels;
-  if(fioMatch){if(!surname)surname=cleanNameToken(fioMatch[1]);if(!name)name=cleanNameToken(fioMatch[2]);if(!patronymic)patronymic=cleanNameToken(fioMatch[3]);}
   const personField=hasField(prefix+'name')
     ? prefix+'name'
     : (role==='seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
@@ -281,7 +276,7 @@ function parseCandidates(text,role,options={}){
    .replace(/\b\d{1,2}:\d{2}\b.*$/,'')
    .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
   const isDateLine = x => /^(?:от\s+)?\d{1,2}[-./]\d{1,2}[-./]\d{4}(?:\s*г\.?)?$/i.test(x) || /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x);
-  const stopAddressLine = x => /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$)|ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|КЕМ\s+ВЫДАН|СЕРИЯ|НОМЕР\s+ПАСПОРТА|ЛИЧНЫЙ\s+КОД|ПОДПИСЬ|ПЕЧАТЬ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО)/i.test(x) || /^\d{1,2}:\d{2}$/.test(x);
+  const stopAddressLine = x => /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$)|ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|КЕМ\s+ВЫДАН|СЕРИЯ|НОМЕР\s+ПАСПОРТА|ЛИЧНЫЙ\s+КОД|ПОДПИСЬ|ПЕЧАТЬ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО|ВОПРОСАМ|МИГРАЦИИ|ПОДРАЗДЕЛЕНИЯМ|ЗАВЕРИЛ)/i.test(x) || /^\d{1,2}:\d{2}$/.test(x);
   const collectAddress = (start, first='') => {
    const parts=[];if(cleanAddress(first))parts.push(cleanAddress(first));
    for(let j=start;j<Math.min(lines.length,start+8);j++){const raw=lines[j];if(isDateLine(raw)||stopAddressLine(raw))break;const part=cleanAddress(raw);if(part&&/[А-ЯЁа-яё]/.test(part))parts.push(part);}
