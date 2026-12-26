@@ -447,7 +447,7 @@ async function runOcr(file){
  const second=await worker.recognize(binary);
  return Number(second.data&&second.data.confidence||0)>Number(first.data&&first.data.confidence||0)?second:first;
 }
-async function handleOcrFiles(files){
+async async function handleOcrFiles(files){
  const selected=files.filter(Boolean);
  if(!selected.length)return;
  const isPdfFile=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
