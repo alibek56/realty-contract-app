@@ -614,9 +614,9 @@ async function recognizeEgrnPdf(file){
   if(result.ready){rawText=result.rawText;break}
  }
  if(!rawText)throw new Error('Yandex Cloud не завершил распознавание PDF за 10 минут.');
- const pages=rawText.split(/\\r?\\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
+ const pages=rawText.replace(/\\r/g,'').split('\\n').filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
  const text=pages.map(page=>getCloudText(page)).filter(Boolean).join('\\n\\n');
- if(!text)throw new Error('В PDF не удалось извлечь текст.');return text;
+ if(!text)throw new Error('Yandex Cloud вернул страницы PDF, но текстовые блоки не найдены.');return text;
 }
 async function recognizeEgrnImage(file){
  const canvas=await prepareOcrImage(file),blob=await canvasBlob(canvas,'image/jpeg',.88);
@@ -637,7 +637,7 @@ async function runEgrnRecognition(){
   for(let i=0;i<files.length;i++){
    const file=files[i];setStatus('#egrnStatus',`Обрабатываю файл ${i+1} из ${files.length}: ${file.name}`);
    const isPdf=file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf');
-   if(isPdf)all.push('ФАЙЛ: '+file.name+'\\n'+await recognizeEgrnPdf(file));
+   if(isPdf)all.push('ФАЙЛ: '+file.name+'\n'+await recognizeEgrnPdf(file));
    else if(file.type.startsWith('image/')||/\\.(jpe?g|png|heic|heif|webp)$/i.test(file.name))all.push('ФОТО: '+file.name+'\\n'+await recognizeEgrnImage(file));
    else throw new Error('Неподдерживаемый тип файла: '+file.name);
   }
