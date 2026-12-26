@@ -487,8 +487,11 @@ function renderCandidateList(list,role,hasText=true,targetSelector='#candidates'
  setStatus('#ocrProgress',`Найдено значений: ${list.length}. Автоматически внесено: ${inserted}.`,'ok');
 }
 async function handleOcrFile(file){
- if(!file)return;window.__lastOcrFiles=[file];window.__lastOcrFile=file;$('#candidates').replaceChildren();
- if(!file.type.startsWith('image/')){setStatus('#ocrProgress','Выберите файл изображения.','error');return}
+ if(!file)return;
+ const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
+ if(isPdf){return handleOcrFiles([file])}
+ window.__lastOcrFiles=[file];window.__lastOcrFile=file;$('#candidates').replaceChildren();
+ if(!file.type.startsWith('image/')){setStatus('#ocrProgress','Поддерживаются фотографии и PDF-файлы.','error');return}
  if(file.size>18*1024*1024){setStatus('#ocrProgress','Файл слишком большой. Выберите фото до 18 МБ.','error');return}
  const button=$('#scanText');button.disabled=true;
  try{setStatus('#ocrProgress','Подготавливаем фото и загружаем русскую модель OCR…');const result=await runOcr(file);const text=cleanOcrText(result.data&&result.data.text||'');$('#ocrText').value=text;
