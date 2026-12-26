@@ -365,8 +365,6 @@ function parseEgrnCandidates(text){
  const recordStarts=[];
  for(let i=0;i<lines.length;i++)if(/^\s*1\.\d{1,2}\s*(?:\S.*)?$/i.test(lines[i]))recordStarts.push(i);
  const activeIndex=lines.findIndex(line=>/право на недвижимость действующее/i.test(line));
- const rightStatus=lines.find(line=>/право на недвижимость действующее/i.test(line));
- if(rightStatus)add('Статус регистрации жильцов','registered_persons',rightStatus.trim());
  if(activeIndex>=0){
   let begin=0;for(const idx of recordStarts){if(idx<=activeIndex)begin=idx;else break}
   let finish=lines.length;for(const idx of recordStarts){if(idx>activeIndex){finish=idx;break}}
@@ -382,8 +380,23 @@ function parseEgrnCandidates(text){
  const encumbrance=nextValue(/^\s*ограничение\s+прав\s+и\s+обременение\s+объекта\s+недвижимости\s*[:№-]?\s*(.*)$/i)||
                    nextValue(/^\s*ограничения\s*\/\s*обременения(?:\s+по\s+егрн)?\s*[:№-]?\s*(.*)$/i);
  if(encumbrance)add('Ограничения / обременения по ЕГРН','encumbrances',encumbrance);
- // В стандартной выписке ЕГРН нет сведений о зарегистрированных жильцах.
- // Не заполняем поле registered_persons догадкой.
+ // Ищем только отдельный раздел о зарегистрированных жильцах/лицах,
+ // не принимая правообладателей из раздела ЕГРН о правах за жильцов.
+ const residentHeading=/^(?:сведения\s+о\s+)?(?:лицах,?\s+)?(?:зарегистрированных|проживающих)\s+(?:лицах|гражданах|по\s+месту\s+жительства|в\s+жилом\s+помещении)|^зарегистрированные\s+лица\b|^лица,\s*имеющие\s+право\s+пользования\s+жилым\s+помещением/i;
+ const residentNames=[];
+ let inResidentSection=false;
+ for(let i=0;i<lines.length;i++){
+  const line=cleanValue(lines[i]);
+  if(residentHeading.test(line)){inResidentSection=true;continue;}
+  if(inResidentSection){
+   if(!line)continue;
+   if(/^(?:сведения\s+из\s+единого|сведения\s+о\s+зарегистрированных\s+правах|ограничение\s+прав|особые\s+отметки|получатель\s+выписки|лист\s+\d+)/i.test(line)){inResidentSection=false;continue;}
+   if(/^(?:отсутствуют|не зарегистрировано|зарегистрированные лица отсутствуют|данные отсутствуют)\.?$/i.test(line)){break;}
+   if(/^[А-ЯЁ][А-ЯЁа-яё-]+\s+[А-ЯЁ][А-ЯЁа-яё-]+(?:\s+[А-ЯЁ][А-ЯЁа-яё-]+)?(?:,.*)?$/.test(line))residentNames.push(line);
+  }
+ }
+ const residentValue=residentNames.length?residentNames.join('; '):'Зарегистрированные лица отсутствуют';
+ add('Статус регистрации жильцов','registered_persons',residentValue);
  return found;
 }
 function detectRegistrationPage(text,candidates=[]){
