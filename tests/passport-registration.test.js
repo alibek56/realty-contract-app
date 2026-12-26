@@ -18,7 +18,7 @@ const parseCandidates = new Function(
   { escape: value => value },
   value => String(value || '').replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean),
   value => String(value || '').replace(/\u00a0/g, ' ').trim(),
-  value => String(value || '').toUpperCase(),
+  value => String(value || '').replace(/[0-9|<>\\[\\]{}]/g, ' ').replace(/[^А-ЯЁа-яё -]/g, ' ').replace(/\\s+/g, ' ').trim().toLocaleUpperCase('ru-RU'),
   () => '',
   () => false
 );
@@ -88,4 +88,40 @@ for (const testCase of cases) {
   }
 }
 
-console.log('Passport registration parser: ' + cases.length + ' regression cases passed.');
+
+const fioText = [
+  'КУЗЬМЕНКО (',
+  'Фамилия',
+  'ЯКОВ',
+  'Имя',
+  'ВЛАДИМИРОВИЧ',
+  'Отчество',
+  'МУЖ.',
+  '18.01.1995'
+].join('\\n');
+const fio = parseCandidates(fioText, 'seller');
+assert.equal(fio.find(item => item.key === 'seller_name')?.value, 'КУЗЬМЕНКО ЯКОВ ВЛАДИМИРОВИЧ',
+  'passport values printed before captions must be assembled in correct order');
+assert.equal(fio.find(item => item.key === 'seller_dob')?.value, '18.01.1995',
+  'date of birth should be extracted from the lower passport block');
+
+const badFio = parseCandidates('РОССИЯ\\nВЛАДИМИРОВИЧ\\nВЛАДИМИРОВИЧ', 'seller');
+assert.equal(badFio.find(item => item.key === 'seller_name'), undefined,
+  'country/header words and duplicate patronymics must not be accepted as FIO');
+
+const stampText = [
+  'МЕСТО ЖИТЕЛЬСТВА',
+  'ЗАРЕГИСТРИРОВАН',
+  '18 Января 1995г.',
+  'КРАСНОЯРСКИЙ КРАЙ',
+  'ГОР. КРАСНОЯРСК',
+  'УЛ. БЫКОВСКОГО',
+  '13 А Корп: - Кв: 36'
+].join('\\n');
+const stamp = parseCandidates(stampText, 'seller').find(item => item.key === 'seller_reg_address');
+assert.ok(stamp, 'multi-line OCR registration stamp should produce an address');
+for (const part of ['КРАСНОЯРСКИЙ КРАЙ', 'УЛ. БЫКОВСКОГО', '13 А', '36']) {
+  assert.ok(stamp.value.includes(part), 'registration address missing ' + part + ': ' + stamp.value);
+}
+
+console.log('Passport registration parser: ' + (cases.length + 3) + ' regression cases passed.');
