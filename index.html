@@ -35,9 +35,9 @@
     <p class="muted smallnote">Даже качественный OCR может ошибаться. Автоматически внесённые данные обязательно сверьте с оригиналом; сомнительные поля не заполняются автоматически.</p>
   </section>
   <section class="panel" id="egrnPanel">
-<div class="stephead"><span class="step">ЕГРН</span><div><h2>Выписка из ЕГРН (PDF)</h2><p>Загрузите выписку — Yandex Cloud распознает страницы и предложит заполнить сведения об объекте и праве собственности.</p></div></div>
-<label class="filebutton" for="egrnPdf">Выбрать PDF выписки ЕГРН</label><input id="egrnPdf" type="file" accept="application/pdf,.pdf" hidden>
-<p id="egrnFileName" class="muted smallnote">PDF до 10 МБ, не более 200 страниц.</p>
+<div class="stephead"><span class="step">ЕГРН</span><div><h2>Выписка из ЕГРН</h2><p>Загрузите выписку — Yandex Cloud распознает страницы и предложит заполнить сведения об объекте и праве собственности.</p></div></div>
+<button class="filebutton" type="button" id="egrnChoose">Выбрать PDF или фотографии из медиатеки</button><input id="egrnFiles" type="file" accept="application/pdf,.pdf,image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+<p id="egrnFileName" class="muted smallnote">Можно выбрать один PDF или несколько фотографий страниц выписки (JPG, PNG, HEIC). Несколько файлов — одновременно.</p>
 <label class="confirm cloud-consent"><input type="checkbox" id="egrnConsent"><span><b>Разрешаю отправить выписку ЕГРН в Yandex Cloud.</b> Документ может содержать персональные данные собственников. Он будет передан Яндексу для распознавания.</span></label>
 <button class="secondary" type="button" id="egrnAnalyze">Распознать и заполнить сведения</button><p id="egrnStatus" class="status" aria-live="polite"></p>
 <label class="field"><span>Текст выписки (результат распознавания)</span><textarea id="egrnText" rows="7" placeholder="После обработки PDF здесь появится распознанный текст по страницам…" readonly></textarea></label>
