@@ -433,34 +433,39 @@ async function runOcr(file){
 async function handleOcrFiles(files){
  const selected=files.filter(Boolean);
  if(!selected.length)return;
- if(selected.some(f=>!f.type.startsWith('image/'))){setStatus('#ocrProgress','Выберите только файлы изображений.','error');return}
- if(selected.some(f=>f.size>18*1024*1024)){setStatus('#ocrProgress','Одна из фотографий слишком большая. Максимум — 18 МБ на фото.','error');return}
+ const isPdfFile=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
+ if(selected.some(f=>!isPdfFile(f)&&!f.type.startsWith('image/'))){setStatus('#ocrProgress','Поддерживаются фотографии и PDF-файлы.','error');return}
+ if(selected.some(f=>isPdfFile(f)&&f.size>10*1024*1024)){setStatus('#ocrProgress','PDF-файл слишком большой. Максимум — 10 МБ на файл.','error');return}
+ if(selected.some(f=>!isPdfFile(f)&&f.size>18*1024*1024)){setStatus('#ocrProgress','Одна из фотографий слишком большая. Максимум — 18 МБ на фото.','error');return}
+ if(selected.some(isPdfFile)&&!$('#cloudConsent').checked){setStatus('#ocrProgress','Для распознавания PDF требуется разрешить отправку документа в Yandex Cloud — установите галочку согласия ниже.','error');return}
  const button=$('#scanText');button.disabled=true;$('#candidates').replaceChildren();
- const role=$('#ocrRole').value, allCandidates=[], allTexts=[];
+ const role=$('#ocrRole').value,allCandidates=[],allTexts=[];
  try{
   window.__lastOcrFiles=selected.slice();window.__lastOcrFile=selected[selected.length-1];
   for(let i=0;i<selected.length;i++){
-   setStatus('#ocrProgress',`Распознаём фотографию ${i+1} из ${selected.length}…`);
+   const file=selected[i],pdf=isPdfFile(file),kind=pdf?'PDF-файл':'фотографию';
+   setStatus('#ocrProgress','Распознаём '+kind+' '+(i+1)+' из '+selected.length+'…');
    try{
-    const result=await runOcr(selected[i]);
-    const text=cleanOcrText(result.data&&result.data.text||'');
-    allTexts.push(`ФОТО ${i+1}\n${text}`);
+    let text='';
+    if(pdf)text=cleanOcrText(await recognizeEgrnPdf(file));
+    else {const result=await runOcr(file);text=cleanOcrText(result.data&&result.data.text||'')}
+    allTexts.push((pdf?'PDF':'ФОТО')+' '+(i+1)+': '+file.name+'\n'+text);
     if(!text)continue;
-    let candidates=parseCandidates(text,role);
-    const isRegistration=detectRegistrationPage(text,candidates);
-    candidates=isRegistration
-      ? candidates.filter(c=>c.key.endsWith('_reg_address'))
-      : candidates.filter(c=>!c.key.endsWith('_reg_address'));
+    let candidates=role==='property'?parseEgrnCandidates(text):parseCandidates(text,role);
+    if(role!=='property'){
+     const isRegistration=detectRegistrationPage(text,candidates);
+     candidates=isRegistration?candidates.filter(c=>c.key.endsWith('_reg_address')):candidates.filter(c=>!c.key.endsWith('_reg_address'));
+    }
     for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
    }catch(fileError){
-    console.error('Ошибка OCR фото '+(i+1),fileError);
-    allTexts.push(`ФОТО ${i+1}\nОшибка распознавания: ${fileError.message||'неизвестная ошибка'}`);
+    console.error('Ошибка распознавания '+file.name,fileError);
+    allTexts.push((pdf?'PDF':'ФОТО')+' '+(i+1)+': '+file.name+'\nОшибка распознавания: '+(fileError.message||'неизвестная ошибка'));
    }
   }
   $('#ocrText').value=allTexts.join('\n\n');
   renderCandidateList(allCandidates,role,!!allTexts.join('').trim());
-  setStatus('#ocrProgress',`Обработано фотографий: ${selected.length}. Тип каждой страницы определяется автоматически по содержимому; порядок фотографий не важен. Проверьте результат.`,'ok');
- }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось обработать фотографии: '+(err.message||'ошибка OCR'),'error')}
+  setStatus('#ocrProgress','Обработано файлов: '+selected.length+'. Фотографии распознаются локально; PDF — через Yandex Cloud после согласия. Проверьте найденные значения.','ok');
+ }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось обработать файлы: '+(err.message||'ошибка OCR'),'error')}
  finally{button.disabled=false}
 }
 function renderCandidateList(list,role,hasText=true,targetSelector='#candidates'){
