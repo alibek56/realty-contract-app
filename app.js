@@ -287,7 +287,7 @@ function parseCandidates(text,role,options={}){
   const stopAddressLine = x => /(?:ВОПРОСА|ВОПРОС|МИГРАЦ|ИНГРАЦ|ПОДРАЗДЕЛЕНИ|ПОДПИСЬ|ЗАВЕРИЛ|560\s*[-–—]\s*\d{3})/i.test(x) || /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$)|ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|КЕМ\s+ВЫДАН|СЕРИЯ|НОМЕР\s+ПАСПОРТА|ЛИЧНЫЙ\s+КОД|ПОДПИСЬ|ПЕЧАТЬ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО)/i.test(x) || /^\d{1,2}:\d{2}$/.test(x)
   const collectAddress = (start, first='') => {
    const parts=[];if(cleanAddress(first))parts.push(cleanAddress(first));
-   for(let j=start;j<Math.min(lines.length,start+8);j++){const raw=lines[j];if(isDateLine(raw)||stopAddressLine(raw))break;const part=cleanAddress(raw);if(part&&/[А-ЯЁа-яё]/.test(part))parts.push(part);}
+   for(let j=start;j<Math.min(lines.length,start+8);j++){const raw=lines[j];if(isDateLine(raw)||stopAddressLine(raw))break;const part=cleanAddress(raw);if(part&&(/[А-ЯЁа-яё]/.test(part)||/^д\.?\s*\d/i.test(raw)))parts.push(part);}
    return parts.join(' ').replace(/\s*,\s*/g,', ').replace(/,\s*,+/g,',').replace(/\s+/g,' ').trim();
   };
   const looksLikeAddress = value => /(?:обл\.?|область|край|республик|автономн|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.?|дом|кв\.?|село|деревн|пос[её]лок|южный\s+урал)/i.test(value);
@@ -320,7 +320,7 @@ function parseCandidates(text,role,options={}){
     const parts=[];
     for(let j=dateLine+1;j<Math.min(lines.length,dateLine+20);j++){
      const raw=lines[j];
-     if(/(?:МИГРАЦИОННЫЙ\s+ПУНКТ|МИГРАЦИОННЫЙ|ПОДРАЗДЕЛЕНИЕ\s+ПО\s+ВОПРОСАМ|НАИМЕНОВАНИЕ\s+ПОДРАЗДЕЛЕНИЯ|ЗАВЕРИЛ|ПОДПИСЬ)/i.test(raw))break;
+     if(/(?:МИГРАЦИОННЫЙ\s+ПУНКТ|МИГРАЦИОННЫЙ|ПОДРАЗДЕЛЕНИЕ\s+ПО\s+ВОПРОСАМ|НАИМЕНОВАНИЕ\s+ПОДРАЗДЕЛЕНИЯ|ЗАВЕРИЛ|ПОДПИСЬ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|МВД\s+РОССИИ)/i.test(raw))break;
      if(/^(?:СНЯТ\s+С\s+РЕГИСТРАЦИОННОГО\s+УЧЕТА|ЗАРЕГИСТРИРОВАН)/i.test(raw))break;
      if(dateValue(raw))break;
      let part=raw.replace(/^\s*(?:рег[- ]?н|регион|район|пункт|насел[её]нный\s+пункт|улица|ул\.?|дом|д\.?|корп(?:ус)?|кв(?:артира)?|р[- ]?н)\s*[:№-]?\s*/i,'');
@@ -328,7 +328,7 @@ function parseCandidates(text,role,options={}){
      if(part&&/[А-ЯЁа-яё]/.test(part))parts.push(part);
     }
     const candidate=parts.join(' ').replace(/\s*,\s*/g,', ').replace(/\s+/g,' ').trim();
-    const hasRegion=/(?:обл\.?|область|край|республик|автономн)/i.test(candidate);
+    const hasRegion=/(?:обл\.?|область|край|республик|автономн|г\.?\s*москва)/i.test(candidate);
     const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\s,])(?:ул|пр|пер)\.?[\s,]|\b[А-ЯЁ-]+\s+(?:ул\.?|пер\.?|проспект|пр-т)\b)/i.test(candidate);
     const hasLocality=/(?:город|гор\.?|(?:^|[\s:,.])г\.?\s*[А-ЯЁ]|село|деревн|пос[её]лок|пгт|район|р-н)/i.test(candidate);
     if(candidate.length>=10&&hasRegion&&hasStreet&&hasLocality)registrationEvents.push({date,candidate});
