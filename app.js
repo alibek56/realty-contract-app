@@ -302,15 +302,15 @@ function parseCandidates(text,role,options={}){
   if(!address){
    const monthMap={января:1,февраля:2,марта:3,апреля:4,мая:5,июня:6,июля:7,августа:8,сентября:9,октября:10,ноября:11,декабря:12};
    const dateValue = value => {
-    let m=String(value||'').match(/(\\d{1,2})[.\\-/](\\d{1,2})[.\\-/](\\d{4})/);
+    let m=String(value||'').match(/(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/);
     if(m)return new Date(+m[3],+m[2]-1,+m[1]).getTime();
-    m=String(value||'').toLocaleLowerCase('ru-RU').match(/(\\d{1,2})\\s+([а-яё]+)\\s+(\\d{4})/);
+    m=String(value||'').toLocaleLowerCase('ru-RU').match(/(\d{1,2})\s+([а-яё]+)\s+(\d{4})/);
     return m&&monthMap[m[2]]?new Date(+m[3],monthMap[m[2]]-1,+m[1]).getTime():0;
    };
    const registrationEvents=[];
    let latestDeregistration=0;
    for(let i=0;i<lines.length;i++){
-    if(/СНЯТ\\s+С\\s+РЕГИСТРАЦИОННОГО\\s+УЧЕТА/i.test(lines[i])){
+    if(/СНЯТ\s+С\s+РЕГИСТРАЦИОННОГО\s+УЧЕТА/i.test(lines[i])){
      for(let j=i;j<Math.min(lines.length,i+4);j++){const d=dateValue(lines[j]);if(d){latestDeregistration=Math.max(latestDeregistration,d);break;}}
     }
     if(/ЗАРЕГИСТРИРОВАН(?:А|О)?/i.test(lines[i])){
@@ -318,9 +318,9 @@ function parseCandidates(text,role,options={}){
      for(let j=i+1;j<Math.min(lines.length,i+5);j++){const d=dateValue(lines[j]);if(d){date=d;dateLine=j;break;}}
      if(dateLine<0)continue;
      const candidate=collectAddress(dateLine+1);
-     const hasRegion=/(?:обл\\.?|область|край|республик|автономн)/i.test(candidate);
-     const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\\s,])(?:ул|пр|пер)\\.?(?:[\\s,]|$))/i.test(candidate);
-     const hasLocality=/(?:город|гор\\.?|(?:^|[\\s:,.])г\\.)\\s*[А-ЯЁ]|(?:село|деревн|пос[её]лок|пгт|район|р-н|(?:^|[\\s:,.])с\\.)|южный\\s+урал/i.test(candidate);
+     const hasRegion=/(?:обл\.?|область|край|республик|автономн)/i.test(candidate);
+     const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\s,])(?:ул|пр|пер)\.?(?:[\s,]|$))/i.test(candidate);
+     const hasLocality=/(?:город|гор\.?|(?:^|[\s:,.])г\.)\s*[А-ЯЁ]|(?:село|деревн|пос[её]лок|пгт|район|р-н|(?:^|[\s:,.])с\.)|южный\s+урал/i.test(candidate);
      if(candidate.length>=12&&hasRegion&&hasStreet&&hasLocality)registrationEvents.push({date,candidate});
     }
    }
@@ -328,7 +328,7 @@ function parseCandidates(text,role,options={}){
    const selected=eligible[0]||(!latestDeregistration?registrationEvents.sort((a,b)=>b.date-a.date)[0]:null);
    if(selected){
     address=selected.candidate;
-    const hasHouse=/(?:д\\.?|дом)\\s*(?:№\\s*)?\\d+/i.test(address);
+    const hasHouse=/(?:д\.?|дом)\s*(?:№\s*)?\d+/i.test(address);
     addressConfidence=hasHouse?'high':'medium';
    }
   }
