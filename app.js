@@ -607,7 +607,10 @@ async function recognizeEgrnPdf(file){
   setStatus('#egrnStatus',`Yandex Cloud: распознаём PDF «${file.name}»… ${attempt+1}`);
   await new Promise(resolve=>setTimeout(resolve,2000));
   const response=await fetch('/api/egrn/result?operationId='+encodeURIComponent(started.operationId),{cache:'no-store'});
-  const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Ошибка получения результата OCR.');
+  const result=await response.json().catch(()=>({}));
+  const operationPending=response.status===404&&/operation data is not ready|not ready/i.test(String(result.error||''));
+  if(!response.ok&&!operationPending)throw new Error(result.error||'Ошибка получения результата OCR.');
+  if(operationPending)continue;
   if(result.ready){rawText=result.rawText;break}
  }
  if(!rawText)throw new Error('Yandex Cloud не завершил распознавание PDF за 10 минут.');
