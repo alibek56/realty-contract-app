@@ -662,3 +662,5 @@ $('#egrnAnalyze').addEventListener('click',async()=>{
 // Trigger deploy for default Orenburg contract city and current date.
 
 // Trigger deploy for EGRN PDF import and Yandex Cloud async OCR.
+
+// Trigger deploy for EGRN media-library image and PDF picker fix.
