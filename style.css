@@ -5,4 +5,4 @@
 .cloud-ocr-box{margin-top:16px;padding:14px;border:1px solid #cbd9e8;border-radius:14px;background:#f7faff}.cloud-consent{align-items:flex-start}.cloud-consent input{margin-top:4px;flex:0 0 auto}.cloud-ocr-box button{margin-top:10px;width:100%}
 
 /* Нативный выбор фотографий iOS: видимый системный input поддерживает множественный выбор. */
-.photo-picker{display:block;max-width:100%;min-width:0;padding:9px;border:1px solid #cbd6e2;border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:13px}
+.photo-file-label{position:relative;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}.photo-file-label .photo-picker{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2;display:block;padding:0;border:0;margin:0}
