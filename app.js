@@ -318,7 +318,7 @@ function parseCandidates(text,role,options={}){
     if(!date)continue;
     // Address labels on stamps vary: Рег-н, Пункт, Улица, Д., Корп., Кв.
     const parts=[];
-    for(let j=dateLine+1;j<Math.min(lines.length,dateLine+13);j++){
+    for(let j=dateLine+1;j<Math.min(lines.length,dateLine+20);j++){
      const raw=lines[j];
      if(/(?:МИГРАЦИОННЫЙ\s+ПУНКТ|МИГРАЦИОННЫЙ|ПОДРАЗДЕЛЕНИЕ\s+ПО\s+ВОПРОСАМ|НАИМЕНОВАНИЕ\s+ПОДРАЗДЕЛЕНИЯ|ЗАВЕРИЛ|ПОДПИСЬ)/i.test(raw))break;
      if(/^(?:СНЯТ\s+С\s+РЕГИСТРАЦИОННОГО\s+УЧЕТА|ЗАРЕГИСТРИРОВАН)/i.test(raw))break;
