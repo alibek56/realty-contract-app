@@ -365,6 +365,8 @@ function parseEgrnCandidates(text){
  const recordStarts=[];
  for(let i=0;i<lines.length;i++)if(/^\s*1\.\d{1,2}\s*(?:\S.*)?$/i.test(lines[i]))recordStarts.push(i);
  const activeIndex=lines.findIndex(line=>/право на недвижимость действующее/i.test(line));
+ const rightStatus=lines.find(line=>/право на недвижимость действующее/i.test(line));
+ if(rightStatus)add('Статус регистрации жильцов','registered_persons',rightStatus.trim());
  if(activeIndex>=0){
   let begin=0;for(const idx of recordStarts){if(idx<=activeIndex)begin=idx;else break}
   let finish=lines.length;for(const idx of recordStarts){if(idx>activeIndex){finish=idx;break}}
@@ -691,7 +693,7 @@ async function runEgrnRecognition(){
   }
   const recognized=all.join('\\n\\n');$('#egrnText').value=recognized;
   const candidates=parseEgrnCandidates(recognized);renderCandidateList(candidates,'property',true,'#egrnCandidates');
-  setStatus('#egrnStatus',`Готово: обработано файлов ${files.length}, найдено полей ${candidates.length}. Данные внесены в пустые поля договора. Поле статуса регистрации жильцов оставлено пустым: в выписке ЕГРН такие сведения отсутствуют. Проверьте значения по оригиналу.`,'ok');
+  setStatus('#egrnStatus',`Готово: обработано файлов ${files.length}, найдено полей ${candidates.length}. Данные внесены в пустые поля договора. Статус права перенесён из выписки, если соответствующая фраза найдена. Проверьте значения по оригиналу.`,'ok');
  }catch(err){console.error(err);setStatus('#egrnStatus','Не удалось обработать выписку: '+(err.message||'ошибка'),'error')}
  finally{egrnBusy=false;btn.disabled=false}
 }
