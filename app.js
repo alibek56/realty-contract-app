@@ -247,11 +247,16 @@ function parseCandidates(text,role,options={}){
    let issuer = '';
    const issuerStartLine = lines.findIndex(x => issuerMarker.test(x));
    if (issuerStartLine >= 0) {
-     const issuerText=lines.slice(issuerStartLine,Math.min(lines.length,issuerStartLine+6))
-       .join(' ')
-       .split(/(?:дата\s+выдачи|код\s+подразделения|личный\s+код|фамилия)/i)[0];
+     const issuerParts=[];
+     for(let j=issuerStartLine;j<Math.min(lines.length,issuerStartLine+8);j++){
+       const part=lines[j].trim();
+       if(j>issuerStartLine && /^(?:\d{1,2}[.\-/]\d{2}[.\-/]\d{4}|\d{3}\s*[-–—]\s*\d{3}|фамилия|личный\s+код)/i.test(part))break;
+       if(/^паспорт\s+выдан$/i.test(part) || /^\d{1,2}$/.test(part))continue;
+       issuerParts.push(part);
+     }
+     const issuerText=issuerParts.join(' ').replace(/\s+/g,' ').trim();
      const markerMatch=issuerText.match(issuerMarker);
-     issuer=markerMatch?issuerText.slice(markerMatch.index).replace(/\s+/g,' ').trim():'';
+     issuer=markerMatch?issuerText.slice(markerMatch.index).trim():'';
    }
    if (!issuer) {
      const labelled = labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
