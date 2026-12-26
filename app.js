@@ -593,32 +593,59 @@ $('#loadData').addEventListener('click',async()=>{const pw=$('#vaultPassword').v
 function downloadJSON(obj,name){const blob=new Blob([JSON.stringify(obj)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 $('#backupOut').addEventListener('click',async()=>{try{const rec=await getRecord();if(!rec)throw new Error('Сначала сохраните карточку');downloadJSON({format:'realty-vault-backup-v1',record:rec},'Резервная_копия_договора.json');setStatus('#vaultStatus','Экспортирована зашифрованная резервная копия.','ok')}catch(e){setStatus('#vaultStatus',e.message)}});
 $('#backupIn').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const obj=JSON.parse(await file.text());if(obj.format!=='realty-vault-backup-v1'||!obj.record?.cipher)throw new Error('Файл не похож на резервную копию этого приложения');const pw=$('#vaultPassword').value;if(pw.length<10)throw new Error('Введите пароль копии (не менее 10 символов)');await decryptRecord(obj.record,pw);await putRecord(obj.record);setStatus('#vaultStatus','Копия проверена и импортирована. Нажмите «Открыть сохранённое».','ok')}catch(err){setStatus('#vaultStatus','Импорт не выполнен: '+err.message,'error')}e.target.value=''});
-// Multi-page EGRN PDF recognition through Yandex Vision OCR.
-$('#egrnPdf').addEventListener('change',e=>{const file=e.target.files?.[0];$('#egrnFileName').textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(2)+' МБ':'PDF до 10 МБ, не более 200 страниц.'});
+// EGRN documents: PDF or photo files selected from iOS/Android media library.
+$('#egrnChoose').addEventListener('click',()=>$('#egrnFiles').click());
+$('#egrnFiles').addEventListener('change',e=>{
+ const files=Array.from(e.target.files||[]);
+ $('#egrnFileName').textContent=files.length?files.map(f=>f.name).join(' · '):'Файлы не выбраны.';
+ $('#egrnStatus').textContent='';
+});
+async function recognizeEgrnPdf(file){
+ if(file.size>10*1024*1024)throw new Error(file.name+': PDF больше 10 МБ.');
+ const bytes=new Uint8Array(await file.arrayBuffer());let binary='';
+ for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ const start=await fetch('/api/egrn/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pdfBase64:btoa(binary)})});
+ const started=await start.json().catch(()=>({}));if(!start.ok||!started.operationId)throw new Error(started.error||'Не удалось запустить распознавание PDF.');
+ let rawText='';
+ for(let attempt=0;attempt<300;attempt++){
+  setStatus('#egrnStatus',`Yandex Cloud: распознаём PDF «${file.name}»… ${attempt+1}`);
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  const response=await fetch('/api/egrn/result?operationId='+encodeURIComponent(started.operationId),{cache:'no-store'});
+  const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Ошибка получения результата OCR.');
+  if(result.ready){rawText=result.rawText;break}
+ }
+ if(!rawText)throw new Error('Yandex Cloud не завершил распознавание PDF за 10 минут.');
+ const pages=rawText.split(/\r?\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
+ const text=pages.map(page=>getCloudText(page)).filter(Boolean).join('\n\n');
+ if(!text)throw new Error('В PDF не удалось извлечь текст.');return text;
+}
+async function recognizeEgrnImage(file){
+ const canvas=await prepareOcrImage(file),blob=await canvasBlob(canvas,'image/jpeg',.88);
+ if(blob.size>4*1024*1024)throw new Error(file.name+': изображение слишком большое после сжатия.');
+ const imageBase64=await blobAsBase64(blob);
+ const response=await fetch('/api/ocr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageBase64,mimeType:'JPEG'})});
+ const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'Ошибка распознавания '+file.name);
+ const text=cleanOcrText(getCloudText(payload));if(!text)throw new Error('Яндекс не вернул текст для '+file.name);return text;
+}
 $('#egrnAnalyze').addEventListener('click',async()=>{
- const file=$('#egrnPdf').files?.[0];if(!file){setStatus('#egrnStatus','Сначала выберите PDF выписки ЕГРН.','error');return}
- if(file.size>10*1024*1024){setStatus('#egrnStatus','Размер PDF превышает 10 МБ. Уменьшите файл и повторите.','error');return}
- if(!$('#egrnConsent').checked){setStatus('#egrnStatus','Для отправки выписки в Yandex Cloud подтвердите согласие.','error');return}
+ const files=Array.from($('#egrnFiles').files||[]);
+ if(!files.length){setStatus('#egrnStatus','Сначала выберите PDF или фотографии выписки.','error');return}
+ if(!$('#egrnConsent').checked){setStatus('#egrnStatus','Для отправки документов в Yandex Cloud подтвердите согласие.','error');return}
  const btn=$('#egrnAnalyze');btn.disabled=true;$('#egrnCandidates').replaceChildren();$('#egrnText').value='';
  try{
-  setStatus('#egrnStatus','Подготавливаю PDF для Yandex Cloud…');
-  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-  const start=await fetch('/api/egrn/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pdfBase64:btoa(binary)})});
-  const started=await start.json().catch(()=>({}));if(!start.ok||!started.operationId)throw new Error(started.error||'Не удалось запустить распознавание PDF.');
-  let rawText='';
-  for(let attempt=0;attempt<300;attempt++){
-   setStatus('#egrnStatus',`Yandex Cloud распознаёт выписку… проверка ${attempt+1}.`);
-   await new Promise(resolve=>setTimeout(resolve,2000));
-   const response=await fetch('/api/egrn/result?operationId='+encodeURIComponent(started.operationId),{cache:'no-store'});const result=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(result.error||'Ошибка получения результата OCR.');
-   if(result.ready){rawText=result.rawText;break}
+  const all=[];
+  for(let i=0;i<files.length;i++){
+   const file=files[i];setStatus('#egrnStatus',`Обрабатываю файл ${i+1} из ${files.length}: ${file.name}`);
+   const isPdf=file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf');
+   if(isPdf)all.push('ФАЙЛ: '+file.name+'\n'+await recognizeEgrnPdf(file));
+   else if(file.type.startsWith('image/')||/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name))all.push('ФОТО: '+file.name+'\n'+await recognizeEgrnImage(file));
+   else throw new Error('Неподдерживаемый тип файла: '+file.name);
   }
-  if(!rawText)throw new Error('Yandex Cloud не завершил распознавание за 10 минут. Попробуйте позже.');
-  const pages=rawText.split(/\r?\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
-  const recognized=pages.map(page=>getCloudText(page)).filter(Boolean).join('\n\n');if(!recognized)throw new Error('Яндекс вернул результат, но текст страниц извлечь не удалось.');
-  $('#egrnText').value=recognized;const candidates=parseEgrnCandidates(recognized);renderCandidateList(candidates,'property',true,'#egrnCandidates');
-  setStatus('#egrnStatus',`Выписка распознана: страниц ${pages.length}. Найдено полей для проверки: ${candidates.length}. Отметьте значения и нажмите «Подставить отмеченные значения».`,'ok');
- }catch(err){console.error(err);setStatus('#egrnStatus','Не удалось обработать выписку: '+(err.message||'ошибка'),'error')}finally{btn.disabled=false}
+  const recognized=all.join('\n\n');$('#egrnText').value=recognized;
+  const candidates=parseEgrnCandidates(recognized);renderCandidateList(candidates,'property',true,'#egrnCandidates');
+  setStatus('#egrnStatus',`Обработано файлов: ${files.length}. Найдено полей для проверки: ${candidates.length}. Отметьте значения и подставьте их в договор.`,'ok');
+ }catch(err){console.error(err);setStatus('#egrnStatus','Не удалось обработать выписку: '+(err.message||'ошибка'),'error')}
+ finally{btn.disabled=false}
 });
 \nif('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>$('#swState').textContent='Офлайн-кэш подключён').catch(()=>$('#swState').textContent='Офлайн-кэш не подключён'))}
 
