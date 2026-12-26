@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Run passport registration regression tests
+        run: node tests/passport-registration.test.js
+
       - name: Deploy Worker and static assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
