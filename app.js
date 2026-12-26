@@ -320,20 +320,20 @@ function parseCandidates(text,role){
  return found;
 }
 function parseEgrnCandidates(text){
- const lines=linesOf(text),all=lines.join(' ').replace(/\\s+/g,' '),found=[];
- const add=(label,key,value,confidence='medium')=>{value=String(value||'').replace(/\\s+/g,' ').replace(/^[\\s:№-]+|[\\s;]+$/g,'').trim();if(value&&formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]')&&!found.some(x=>x.key===key))found.push({label,key,value,confidence})};
+ const lines=linesOf(text),all=lines.join(' ').replace(/\s+/g,' '),found=[];
+ const add=(label,key,value,confidence='medium')=>{value=String(value||'').replace(/\s+/g,' ').replace(/^[\s:№-]+|[\s;]+$/g,'').trim();if(value&&formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]')&&!found.some(x=>x.key===key))found.push({label,key,value,confidence})};
  const after=re=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){let v=(m[1]||'').trim();if(!v&&lines[i+1])v=lines[i+1].trim();if(v)return v}}return ''};
- let m=all.match(/кадастров(?:ый|ого)\\s+номер\\s*[:№-]?\\s*(\\d{2}:\\d{2}:\\d{5,}:\\d+)/i);if(m)add('Кадастровый номер','cadastral_number',m[1],'high');
- let addr=after(/(?:адрес\\s+объекта\\s+недвижимости|адрес\\s+объекта|местоположение\\s+объекта)\\s*[:№-]?\\s*(.*)/i);if(addr&&addr.length>8)add('Адрес объекта недвижимости','property_address',addr);
- m=all.match(/(?:общая\\s+)?площадь\\s*[:№-]?\\s*(\\d{1,4}(?:[,.]\\d{1,2})?)\\s*(?:кв\\.?\\s*м|м²)?/i);if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'high');
- m=all.match(/(?:этаж|этажность)\\s*[:№-]?\\s*(\\d{1,3})/i);
+ let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{5,}:\d+)/i);if(m)add('Кадастровый номер','cadastral_number',m[1],'high');
+ let addr=after(/(?:адрес\s+объекта\s+недвижимости|адрес\s+объекта|местоположение\s+объекта)\s*[:№-]?\s*(.*)/i);if(addr&&addr.length>8)add('Адрес объекта недвижимости','property_address',addr);
+ m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'high');
+ m=all.match(/(?:этаж|этажность)\s*[:№-]?\s*(\d{1,3})/i);
  if(m){if(formRoot.querySelector('[data-key="property_floor"]'))add('Этаж','property_floor',m[1]);else if(formRoot.querySelector('[data-key="property_floor_word"]')){const floors=['','первом','втором','третьем','четвёртом','пятом','шестом','седьмом','восьмом','девятом','десятом','одиннадцатом','двенадцатом','тринадцатом','четырнадцатом','пятнадцатом','шестнадцатом','семнадцатом','восемнадцатом','девятнадцатом','двадцатом'];if(floors[Number(m[1])])add('Этаж','property_floor_word',floors[Number(m[1])]);}}
- const right=after(/(?:документы?[- ]основания|основание\\s+возникновения\\s+права|документ[- ]основание|полное\\s+основание\\s+права)\\s*[:№-]?\\s*(.*)/i);if(right)add('Основание возникновения права','ownership_basis',right);
- m=all.match(/(?:дата\\s+государственной\\s+регистрации\\s+права|дата\\s+регистрации\\s+права|зарегистрировано)\\s*[:№-]?\\s*(\\d{2}[.\\-/]\\d{2}[.\\-/]\\d{4})/i);if(m)add('Дата регистрации права','ownership_reg_date',m[1].replace(/[\\-/]/g,'.'),'high');
- m=all.match(/(?:номер\\s+государственной\\s+регистрации\\s+права|номер\\s+записи\\s+регистрации|номер\\s+регистрации|запись\\s+регистрации)\\s*[:№-]?\\s*([0-9-]{8,})/i);if(m)add('Номер записи регистрации','ownership_reg_number',m[1],'high');
- const owner=after(/(?:правообладатель(?:и)?|собственник(?:и)?|фамилия\\s*,?\\s*имя\\s*,?\\s*отчество\\s+правообладателя)\\s*[:№-]?\\s*(.*)/i);
+ const right=after(/(?:документы?[- ]основания|основание\s+возникновения\s+права|документ[- ]основание|полное\s+основание\s+права)\s*[:№-]?\s*(.*)/i);if(right)add('Основание возникновения права','ownership_basis',right);
+ m=all.match(/(?:дата\s+государственной\s+регистрации\s+права|дата\s+регистрации\s+права|зарегистрировано)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);if(m)add('Дата регистрации права','ownership_reg_date',m[1].replace(/[\-/]/g,'.'),'high');
+ m=all.match(/(?:номер\s+государственной\s+регистрации\s+права|номер\s+записи\s+регистрации|номер\s+регистрации|запись\s+регистрации)\s*[:№-]?\s*([0-9-]{8,})/i);if(m)add('Номер записи регистрации','ownership_reg_number',m[1],'high');
+ const owner=after(/(?:правообладатель(?:и)?|собственник(?:и)?|фамилия\s*,?\s*имя\s*,?\s*отчество\s+правообладателя)\s*[:№-]?\s*(.*)/i);
  if(owner&&owner.length>5&&!/не зарегистрир/i.test(owner)&&formRoot.querySelector('[data-key="seller_name"]'))add('Правообладатель (сверить с продавцом)','seller_name',owner,'medium');
- const enc=after(/(?:ограничения\\s+прав\\s+и\\s+обременения|ограничения\\s*\\/\\s*обременения|обременения|ограничения)\\s*[:№-]?\\s*(.*)/i);if(enc&&enc.length>2)add('Ограничения и обременения','encumbrances',enc);
+ const enc=after(/(?:ограничения\s+прав\s+и\s+обременения|ограничения\s*\/\s*обременения|обременения|ограничения)\s*[:№-]?\s*(.*)/i);if(enc&&enc.length>2)add('Ограничения и обременения','encumbrances',enc);
  return found;
 }
 function detectRegistrationPage(text,candidates=[]){
@@ -614,8 +614,8 @@ $('#egrnAnalyze').addEventListener('click',async()=>{
    if(result.ready){rawText=result.rawText;break}
   }
   if(!rawText)throw new Error('Yandex Cloud не завершил распознавание за 10 минут. Попробуйте позже.');
-  const pages=rawText.split(/\\r?\\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
-  const recognized=pages.map(page=>getCloudText(page)).filter(Boolean).join('\\n\\n');if(!recognized)throw new Error('Яндекс вернул результат, но текст страниц извлечь не удалось.');
+  const pages=rawText.split(/\r?\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
+  const recognized=pages.map(page=>getCloudText(page)).filter(Boolean).join('\n\n');if(!recognized)throw new Error('Яндекс вернул результат, но текст страниц извлечь не удалось.');
   $('#egrnText').value=recognized;const candidates=parseEgrnCandidates(recognized);renderCandidateList(candidates,'property',true,'#egrnCandidates');
   setStatus('#egrnStatus',`Выписка распознана: страниц ${pages.length}. Найдено полей для проверки: ${candidates.length}. Отметьте значения и нажмите «Подставить отмеченные значения».`,'ok');
  }catch(err){console.error(err);setStatus('#egrnStatus','Не удалось обработать выписку: '+(err.message||'ошибка'),'error')}finally{btn.disabled=false}
