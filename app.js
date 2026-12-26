@@ -595,11 +595,7 @@ $('#backupOut').addEventListener('click',async()=>{try{const rec=await getRecord
 $('#backupIn').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const obj=JSON.parse(await file.text());if(obj.format!=='realty-vault-backup-v1'||!obj.record?.cipher)throw new Error('Файл не похож на резервную копию этого приложения');const pw=$('#vaultPassword').value;if(pw.length<10)throw new Error('Введите пароль копии (не менее 10 символов)');await decryptRecord(obj.record,pw);await putRecord(obj.record);setStatus('#vaultStatus','Копия проверена и импортирована. Нажмите «Открыть сохранённое».','ok')}catch(err){setStatus('#vaultStatus','Импорт не выполнен: '+err.message,'error')}e.target.value=''});
 // EGRN documents: PDF or photo files selected from iOS/Android media library.
 // File input is directly tappable over the label for native iOS Safari picker activation.
-$('#egrnFiles').addEventListener('change',e=>{
- const files=Array.from(e.target.files||[]);
- $('#egrnFileName').textContent=files.length?files.map(f=>f.name).join(' · '):'Файлы не выбраны.';
- $('#egrnStatus').textContent='';
-});
+let egrnBusy=false;
 async function recognizeEgrnPdf(file){
  if(file.size>10*1024*1024)throw new Error(file.name+': PDF больше 10 МБ.');
  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';
@@ -615,8 +611,8 @@ async function recognizeEgrnPdf(file){
   if(result.ready){rawText=result.rawText;break}
  }
  if(!rawText)throw new Error('Yandex Cloud не завершил распознавание PDF за 10 минут.');
- const pages=rawText.split(/\r?\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
- const text=pages.map(page=>getCloudText(page)).filter(Boolean).join('\n\n');
+ const pages=rawText.split(/\\r?\\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
+ const text=pages.map(page=>getCloudText(page)).filter(Boolean).join('\\n\\n');
  if(!text)throw new Error('В PDF не удалось извлечь текст.');return text;
 }
 async function recognizeEgrnImage(file){
@@ -627,40 +623,31 @@ async function recognizeEgrnImage(file){
  const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'Ошибка распознавания '+file.name);
  const text=cleanOcrText(getCloudText(payload));if(!text)throw new Error('Яндекс не вернул текст для '+file.name);return text;
 }
-$('#egrnAnalyze').addEventListener('click',async()=>{
+async function runEgrnRecognition(){
+ if(egrnBusy)return;
  const files=Array.from($('#egrnFiles').files||[]);
- if(!files.length){setStatus('#egrnStatus','Сначала выберите PDF или фотографии выписки.','error');return}
- if(!$('#egrnConsent').checked){setStatus('#egrnStatus','Для отправки документов в Yandex Cloud подтвердите согласие.','error');return}
- const btn=$('#egrnAnalyze');btn.disabled=true;$('#egrnCandidates').replaceChildren();$('#egrnText').value='';
+ if(!files.length)return;
+ if(!$('#egrnConsent').checked){setStatus('#egrnStatus','Файл выбран. Разрешите отправку в Yandex Cloud — распознавание начнётся автоматически.','error');return}
+ egrnBusy=true;const btn=$('#egrnAnalyze');btn.disabled=true;$('#egrnCandidates').replaceChildren();$('#egrnText').value='';
  try{
   const all=[];
   for(let i=0;i<files.length;i++){
    const file=files[i];setStatus('#egrnStatus',`Обрабатываю файл ${i+1} из ${files.length}: ${file.name}`);
    const isPdf=file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf');
-   if(isPdf)all.push('ФАЙЛ: '+file.name+'\n'+await recognizeEgrnPdf(file));
-   else if(file.type.startsWith('image/')||/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name))all.push('ФОТО: '+file.name+'\n'+await recognizeEgrnImage(file));
+   if(isPdf)all.push('ФАЙЛ: '+file.name+'\\n'+await recognizeEgrnPdf(file));
+   else if(file.type.startsWith('image/')||/\\.(jpe?g|png|heic|heif|webp)$/i.test(file.name))all.push('ФОТО: '+file.name+'\\n'+await recognizeEgrnImage(file));
    else throw new Error('Неподдерживаемый тип файла: '+file.name);
   }
-  const recognized=all.join('\n\n');$('#egrnText').value=recognized;
+  const recognized=all.join('\\n\\n');$('#egrnText').value=recognized;
   const candidates=parseEgrnCandidates(recognized);renderCandidateList(candidates,'property',true,'#egrnCandidates');
-  setStatus('#egrnStatus',`Обработано файлов: ${files.length}. Найдено полей для проверки: ${candidates.length}. Отметьте значения и подставьте их в договор.`,'ok');
+  setStatus('#egrnStatus',`Готово: обработано файлов ${files.length}, найдено полей ${candidates.length}. Данные с высокой уверенностью внесены в пустые поля договора; остальные можно проверить и подставить ниже.`,'ok');
  }catch(err){console.error(err);setStatus('#egrnStatus','Не удалось обработать выписку: '+(err.message||'ошибка'),'error')}
- finally{btn.disabled=false}
+ finally{egrnBusy=false;btn.disabled=false}
+}
+$('#egrnFiles').addEventListener('change',()=>{
+ const files=Array.from($('#egrnFiles').files||[]);
+ $('#egrnFileName').textContent=files.length?files.map(f=>f.name).join(' · '):'Файлы не выбраны.';
+ if(files.length)runEgrnRecognition();
 });
-\nif('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>$('#swState').textContent='Офлайн-кэш подключён').catch(()=>$('#swState').textContent='Офлайн-кэш не подключён'))}
-
-// Production deploy trigger after FIO parser correction.
-
-// Production deploy trigger: OCR FIO label-boundary fix.
-
-// Deploy trigger: block unsafe unlabelled FIO fallback.
-
-// Trigger deploy for passport FIO value-before-label fix.
-
-// Trigger deploy for cloud OCR FIO parser runtime fix.
-
-// Trigger deploy for default Orenburg contract city and current date.
-
-// Trigger deploy for EGRN PDF import and Yandex Cloud async OCR.
-
-// Trigger deploy for EGRN media-library image and PDF picker fix.
+$('#egrnConsent').addEventListener('change',()=>{if($('#egrnConsent').checked&&$('#egrnFiles').files?.length)runEgrnRecognition()});
+$('#egrnAnalyze').addEventListener('click',runEgrnRecognition);
