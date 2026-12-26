@@ -614,8 +614,8 @@ async function recognizeEgrnPdf(file){
   if(result.ready){rawText=result.rawText;break}
  }
  if(!rawText)throw new Error('Yandex Cloud не завершил распознавание PDF за 10 минут.');
- const pages=rawText.replace(/\\r/g,'').split('\\n').filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
- const text=pages.map(page=>getCloudText(page)).filter(Boolean).join('\\n\\n');
+ const pages=rawText.replace(/\r/g,'').split('\n').filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
+ const text=pages.map(page=>getCloudText(page)).filter(Boolean).join('\n\n');
  if(!text)throw new Error('Yandex Cloud вернул страницы PDF, но текстовые блоки не найдены.');return text;
 }
 async function recognizeEgrnImage(file){
