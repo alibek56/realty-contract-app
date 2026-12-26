@@ -342,7 +342,7 @@ function parseEgrnCandidates(text){
    if(!m)continue;
    const parts=[cleanValue(m[1])];
    for(let j=i+1;j<lines.length&&j<=i+3;j++){
-    if(/^(?:номер,?\s*тип\s*этажа|площадь|назначение|наименование|кадастровая стоимость|сведения о кадастровом инженере|вид объекта|кадастровый номер)(?:\s|$)/i.test(lines[j]))break;
+    if(/^(?:номер,?\s*тип\s*этажа|площадь|назначение|наименование|кадастровая стоимость|сведения о кадастровом инженере|вид объекта|кадастровый номер)(?:[,\s]|$)/i.test(lines[j]))break;
     if(lines[j])parts.push(cleanValue(lines[j]));
    }
    return parts.filter(Boolean).join(' ').trim();
