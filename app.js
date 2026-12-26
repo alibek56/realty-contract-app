@@ -35,7 +35,9 @@ function contractDateWords(date){
  const hundreds=['','сто','двести','триста','четыреста','пятьсот','шестьсот','семьсот','восемьсот','девятьсот'];
  const underThousand=x=>{let s=hundreds[Math.floor(x/100)],r=x%100;if(r>=10&&r<20)s+=(s?' ':'')+teens[r-10];else{s+=(s?' ':'')+(decades[Math.floor(r/10)]||'');s+=(r%10?' '+units[r%10]:'')}return s.trim()};
  const day=date.day<20?ones[date.day]:date.day===20?'двадцатое':date.day===30?'тридцатое':date.day<30?'двадцать '+ones[date.day-20]:'тридцать первое';
- const year=date.year===2000?'две тысячи':date.year>2000&&date.year<2100?'две тысячи '+underThousand(date.year-2000):underThousand(date.year);
+ const ordinal=['','первого','второго','третьего','четвёртого','пятого','шестого','седьмого','восьмого','девятого','десятого','одиннадцатого','двенадцатого','тринадцатого','четырнадцатого','пятнадцатого','шестнадцатого','семнадцатого','восемнадцатого','девятнадцатого'];
+ const yearTail=n=>n<20?ordinal[n]:n===20?'двадцатого':n===30?'тридцатого':n<30?'двадцать '+ordinal[n-20]:n<40?'тридцать '+ordinal[n-30]:underThousand(n);
+ const year=date.year>2000&&date.year<2100?'две тысячи '+yearTail(date.year-2000):underThousand(date.year);
  return '«'+day+'» '+months[date.month]+' '+year+' года';
 }
 function renderFields(){activeTemplate=document.querySelector('input[name="template"]:checked').value;formRoot.replaceChildren();let group=null,grid=null;
