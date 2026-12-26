@@ -169,8 +169,8 @@ function parseCandidates(text,role,options={}){
       const map={A:'А',B:'Б',C:'К',D:'Д',E:'Е',F:'Ф',G:'Г',H:'Х',I:'И',J:'Ж',K:'К',L:'Л',M:'М',N:'Н',O:'О',P:'П',Q:'К',R:'Р',S:'С',T:'Т',U:'У',V:'В',W:'В',X:'КС',Y:'Ы',Z:'З'};
       return value.split('').map(ch=>map[ch]||'').join('');
     };
-    if(!surname&&/^[A-Z]{3,}$/i.test(mrzSurname))surname=transliterate(mrzSurname);
-    if(!name&&given[0]&&/^[A-Z]{3,}$/i.test(given[0]))name=transliterate(given[0]);
+    if(/^[A-Z]{3,}$/i.test(mrzSurname))surname=transliterate(mrzSurname);
+    if(given[0]&&/^[A-Z]{3,}$/i.test(given[0]))name=transliterate(given[0]);
     if(!patronymic&&given[1]&&/^[A-Z]{3,}$/i.test(given[1]))patronymic=transliterate(given[1]);
   }
   const personField=hasField(prefix+'name')
@@ -250,7 +250,7 @@ function parseCandidates(text,role,options={}){
      const issuerParts=[];
      for(let j=issuerStartLine;j<Math.min(lines.length,issuerStartLine+8);j++){
        const part=lines[j].trim();
-       if(j>issuerStartLine && /^(?:\d{1,2}[.\-/]\d{2}[.\-/]\d{4}|\d{3}\s*[-–—]\s*\d{3}|фамилия|личный\s+код)/i.test(part))break;
+       if(j>issuerStartLine && /(?:дата\s+выдачи|код\s+подразделения|\d{1,2}[.\-/]\d{2}[.\-/]\d{4}|\d{3}\s*[-–—]\s*\d{3}|фамилия|имя|отчество|личный\s+код)/i.test(part))break;
        if(/^паспорт\s+выдан$/i.test(part) || /^\d{1,2}$/.test(part))continue;
        issuerParts.push(part);
      }
@@ -276,7 +276,7 @@ function parseCandidates(text,role,options={}){
    .replace(/\b\d{1,2}:\d{2}\b.*$/,'')
    .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
   const isDateLine = x => /^(?:от\s+)?\d{1,2}[-./]\d{1,2}[-./]\d{4}(?:\s*г\.?)?$/i.test(x) || /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x);
-  const stopAddressLine = x => /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$)|ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|КЕМ\s+ВЫДАН|СЕРИЯ|НОМЕР\s+ПАСПОРТА|ЛИЧНЫЙ\s+КОД|ПОДПИСЬ|ПЕЧАТЬ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО|ВОПРОСАМ|МИГРАЦИИ|ПОДРАЗДЕЛЕНИЯМ|ЗАВЕРИЛ)/i.test(x) || /^\d{1,2}:\d{2}$/.test(x);
+  const stopAddressLine = x => /(?:ВОПРОСА|ВОПРОС|МИГРАЦ|ИНГРАЦ|ПОДРАЗДЕЛЕНИ|ПОДПИСЬ|ЗАВЕРИЛ|560\s*[-–—]\s*\d{3})/i.test(x) || /^(?:ЗАРЕГИСТРИРОВАН(?:А|О)?|МЕСТО\s+ЖИТЕЛЬСТВА|ЗАВЕРИЛ(?:А)?|ПРОСМОТР|ПАСПОРТ(?:\s|$)|ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ДАТА\s+ВЫДАЧИ|КОД\s+ПОДРАЗДЕЛЕНИЯ|КЕМ\s+ВЫДАН|СЕРИЯ|НОМЕР\s+ПАСПОРТА|ЛИЧНЫЙ\s+КОД|ПОДПИСЬ|ПЕЧАТЬ|ОТДЕЛОМ|ОТДЕЛЕНИЕМ|УФМС|УМВД|ГУ\s*МВД|МВД\s+РОССИИ|РОССИИ\s+ПО)/i.test(x) || /^\d{1,2}:\d{2}$/.test(x)
   const collectAddress = (start, first='') => {
    const parts=[];if(cleanAddress(first))parts.push(cleanAddress(first));
    for(let j=start;j<Math.min(lines.length,start+8);j++){const raw=lines[j];if(isDateLine(raw)||stopAddressLine(raw))break;const part=cleanAddress(raw);if(part&&/[А-ЯЁа-яё]/.test(part))parts.push(part);}
