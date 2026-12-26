@@ -73,43 +73,48 @@ function parseCandidates(text,role){
   // Устойчивое извлечение ФИО: OCR может вернуть паспортные подписи
   // и значения как отдельными строками, так и одной склеенной строкой.
   const flatPersonText = lines.join(' ').replace(/\s+/g, ' ');
-  const tokenAfter = label => {
-    // Match a whole label only: "имя" must not match the ending of "фамилия".
-    const re = new RegExp('(?:^|[^А-ЯЁа-яё])' + label + '\\s*[:№-]?\\s*([А-ЯЁ][А-ЯЁ-]*)', 'i');
-    return (flatPersonText.match(re) || [,''])[1] || '';
+  const isNameLabel = value => /^(?:фамилия|имя|отчество)$/i.test(String(value||'').trim().replace(/[:№-]+$/,''));
+  const cleanNameToken = value => {
+    const token = tidyPerson(String(value||'').replace(/[:№-]/g,' ')).split(' ').filter(Boolean);
+    if(token.length!==1 || isNameLabel(token[0]) || !/^[А-ЯЁ][А-ЯЁ-]{1,}$/i.test(token[0])) return '';
+    return token[0].toUpperCase();
   };
-  let surname = tokenAfter('фамилия');
-  let name = tokenAfter('имя');
-  let patronymic = tokenAfter('отчество');
-
-  // В стандартном паспорте имя часто стоит между фамилией и отчеством,
-  // но отдельной подписи «Имя» нет.
-  if (!name) {
-    const between = flatPersonText.match(/фамилия\s*[:№-]?\s*[А-ЯЁ][А-ЯЁ-]*([\s\S]*?)отчество\s*[:№-]?/i);
-    if (between) {
-      const words = tidyPerson(between[1]).split(' ').filter(Boolean)
-        .filter(x => !/^(ФАМИЛИЯ|ИМЯ|ОТЧЕСТВО|ПОЛ|МУЖ|ЖЕН|ДАТА|МЕСТО|РОЖДЕНИЯ)$/i.test(x));
-      if (words.length) name = words[words.length - 1];
-    }
-  }
-
-  // Резервный построчный разбор для OCR с нестандартной разбивкой.
-  const personValueNearLabel = labelRe => {
-    for (let i=0;i<lines.length;i++) {
-      const match=lines[i].match(labelRe);
-      if (!match) continue;
-      const inline=tidyPerson(lines[i].slice(match[0].length));
-      if (inline && inline.split(' ').length===1) return inline;
-      const next=tidyPerson(lines[i+1]||'');
-      if (next && next.split(' ').length===1) return next;
+  // In Russian passport OCR, the value is often read immediately BEFORE its
+  // caption: "ТАТАРНИКОВА / Фамилия / ЕЛЕНА / Имя / ВИКТОРОВНА / Отчество".
+  // Pair adjacent value+caption first; do not treat the next caption as a value.
+  const valueBeforeLabel = label => {
+    for(let i=1;i<lines.length;i++){
+      if(new RegExp('^\\s*'+label+'\\s*[:№-]?\\s*$','i').test(lines[i])){
+        const value=cleanNameToken(lines[i-1]);
+        if(value) return value;
+      }
     }
     return '';
   };
-  if (!surname) surname=personValueNearLabel(/^фамилия\s*[:№-]?\s*/i);
-  if (!name) name=personValueNearLabel(/^имя\s*[:№-]?\s*/i);
-  if (!patronymic) patronymic=personValueNearLabel(/^отчество\s*[:№-]?\s*/i);
+  const valueAfterLabel = label => {
+    for(let i=0;i<lines.length;i++){
+      const m=lines[i].match(new RegExp('^\\s*'+label+'\\s*[:№-]?\\s*(.*)$','i'));
+      if(!m) continue;
+      const inline=cleanNameToken(m[1]);
+      if(inline) return inline;
+      const next=cleanNameToken(lines[i+1]);
+      if(next && !isNameLabel(next)) return next;
+    }
+    return '';
+  };
+  let surname = valueBeforeLabel('фамилия') || valueAfterLabel('фамилия');
+  let name = valueBeforeLabel('имя') || valueAfterLabel('имя');
+  let patronymic = valueBeforeLabel('отчество') || valueAfterLabel('отчество');
 
-  const parts=[surname,name,patronymic].map(tidyPerson);
+  // Fallback for OCR that returns all three labels and values on one line.
+  if(!surname || !name || !patronymic){
+    const inline = flatPersonText.match(/([А-ЯЁ-]{2,})\\s+фамилия\\s+([А-ЯЁ-]{2,})\\s+имя\\s+([А-ЯЁ-]{2,})\\s+отчество/i);
+    if(inline){
+      surname=surname||cleanNameToken(inline[1]);
+      name=name||cleanNameToken(inline[2]);
+      patronymic=patronymic||cleanNameToken(inline[3]);
+    }
+  }
   const personField=hasField(prefix+'name')
     ? prefix+'name'
     : (role==='seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
