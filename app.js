@@ -555,3 +555,5 @@ if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.ser
 // Production deploy trigger after FIO parser correction.
 
 // Production deploy trigger: OCR FIO label-boundary fix.
+
+// Deploy trigger: block unsafe unlabelled FIO fallback.
