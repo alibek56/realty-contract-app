@@ -23,24 +23,17 @@
     <label class="field"><span>Кому принадлежат данные на фотографии?</span><select id="ocrRole"><option value="seller">Продавец</option><option value="buyer">Покупатель</option><option value="representative">Представитель продавца</option><option value="property">Объект / ЕГРН</option></select></label>
     <div class="actions upload-actions"><label class="filebutton photo-file-label">Выбрать фото или PDF-файл<input id="ocrImage" class="photo-picker" type="file" accept="image/*,.heic,.heif,application/pdf,.pdf" multiple aria-label="Выбрать фото или PDF-файл"></label><button class="secondary" type="button" id="chooseCamera">Сфотографировать</button></div><input id="ocrCamera" type="file" accept="image/*" capture="environment" hidden>
     <div id="ocrProgress" class="ocrprogress" role="status" aria-live="polite"></div>
-    <div class="cloud-ocr-box">
-      <label class="confirm cloud-consent"><input type="checkbox" id="cloudConsent"><span><b>Разрешаю улучшенное распознавание через Yandex Cloud.</b> Выбранные фотографии документов будут переданы стороннему сервису для распознавания. Используйте этот режим только если согласны с обработкой данных по условиям провайдера.</span></label>
-      <button class="secondary" type="button" id="cloudOcr">Улучшенное распознавание</button>
-      <p class="muted smallnote">Облачный режим заработает после настройки секретов YANDEX_API_KEY и YANDEX_FOLDER_ID в настройках Cloudflare Worker. Без согласия фотография не отправляется.</p>
-    </div>
-    <label class="field"><span>Распознанный текст (можно исправить вручную)</span><textarea id="ocrText" rows="6" placeholder="После распознавания текст появится здесь…"></textarea></label>
-    <button class="secondary" id="scanText">Найти возможные значения</button>
-    <div id="candidates" class="candidates"></div>
-    <p class="muted smallnote">Даже качественный OCR может ошибаться. Автоматически внесённые данные обязательно сверьте с оригиналом; сомнительные поля не заполняются автоматически.</p>
+    <div class="cloud-ocr-box"><p class="muted smallnote"><b>Автоматическая обработка:</b> при выборе фотографии или PDF файл сразу передаётся в Yandex Cloud для распознавания. Документы могут содержать персональные данные продавцов и покупателей. Загружайте их только при наличии законного основания и необходимых разрешений.</p></div>
+    <textarea id="ocrText" hidden></textarea><div id="candidates" hidden></div>
   </section>
   <section class="panel" id="egrnPanel">
 <div class="stephead"><span class="step">ЕГРН</span><div><h2>Выписка из ЕГРН</h2><p>Загрузите выписку — Yandex Cloud распознает страницы и предложит заполнить сведения об объекте и праве собственности.</p></div></div>
 <label class="filebutton egrn-file-picker"><span>Выбрать PDF или фотографии из медиатеки</span><input id="egrnFiles" type="file" accept="application/pdf,.pdf,image/*,.heic,.heif" multiple aria-label="Выбрать PDF или фотографии из медиатеки" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2"></label>
 <p id="egrnFileName" class="muted smallnote">Можно выбрать один PDF или несколько фотографий страниц выписки (JPG, PNG, HEIC). Несколько файлов — одновременно.</p>
-<label class="confirm cloud-consent"><input type="checkbox" id="egrnConsent"><span><b>Разрешаю отправить выписку ЕГРН в Yandex Cloud.</b> После выбора файла и подтверждения согласия распознавание начнётся автоматически. Документ может содержать персональные данные собственников.</span></label>
+<p class="muted smallnote"><b>Автоматическая обработка:</b> после выбора PDF или фотографии файл сразу передаётся в Yandex Cloud. Выписка может содержать персональные данные собственников.</p>
 <button class="secondary" type="button" id="egrnAnalyze">Распознать и заполнить сведения</button><p id="egrnStatus" class="status" aria-live="polite"></p>
 <label class="field"><span>Текст выписки (результат распознавания)</span><textarea id="egrnText" rows="7" placeholder="После обработки PDF здесь появится распознанный текст по страницам…" readonly></textarea></label>
-<div id="egrnCandidates" class="candidates"></div><p class="muted smallnote">Проверьте предложенные значения по оригиналу выписки. Автоматическая юридическая проверка актуальности сведений не выполняется.</p></section><section class="panel">
+<div id="egrnCandidates" hidden></div><p class="muted smallnote">Проверьте предложенные значения по оригиналу выписки. Автоматическая юридическая проверка актуальности сведений не выполняется.</p></section><section class="panel">
     <div class="stephead"><span class="step">4</span><div><h2>Сохранение и документ</h2><p>Карточка сделки хранится в зашифрованном локальном хранилище.</p></div></div>
     <div class="vault"><label class="field"><span>Пароль для локального хранилища</span><input id="vaultPassword" type="password" autocomplete="new-password" placeholder="Не менее 10 символов"></label><div class="actions"><button class="secondary" id="saveData">Зашифровать и сохранить</button><button class="secondary" id="loadData">Открыть сохранённое</button></div><div class="actions"><button class="textbutton" id="backupOut">Экспорт зашифрованной копии</button><label class="filebutton">Импорт копии<input id="backupIn" type="file" accept=".json,application/json"></label></div><p id="vaultStatus" class="status" aria-live="polite"></p></div>
     <label class="confirm"><input type="checkbox" id="reviewConfirm"><span>Я проверил(а) внесённые данные, стороны, реквизиты объекта и незаполненные поля. Я понимаю, что приложение не проверяет юридическую действительность сведений.</span></label>
