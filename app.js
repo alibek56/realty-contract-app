@@ -329,7 +329,7 @@ function parseCandidates(text,role,options={}){
     }
     const candidate=parts.join(' ').replace(/\\s*,\\s*/g,', ').replace(/\\s+/g,' ').trim();
     const hasRegion=/(?:обл\\.?|область|край|республик|автономн)/i.test(candidate);
-    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\\s,])(?:ул|пр|пер)\\.?[\\s,])/i.test(candidate);
+    const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\\s,])(?:ул|пр|пер)\\.?[\\s,]|\\b[А-ЯЁ-]+\\s+(?:ул\\.?|пер\\.?|проспект|пр-т)\\b)/i.test(candidate);
     const hasLocality=/(?:город|гор\\.?|(?:^|[\\s:,.])г\\.?\\s*[А-ЯЁ]|село|деревн|пос[её]лок|пгт|район|р-н)/i.test(candidate);
     if(candidate.length>=10&&hasRegion&&hasStreet&&hasLocality)registrationEvents.push({date,candidate});
    }
