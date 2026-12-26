@@ -122,9 +122,9 @@ function parseCandidates(text,role,options={}){
     }
     return '';
   };
-  let surname = valueAfterLabel('фамилия') || valueBeforeLabel('фамилия');
-  let name = valueAfterLabel('имя') || valueBeforeLabel('имя');
-  let patronymic = valueAfterLabel('отчество') || valueBeforeLabel('отчество');
+  let surname = valueBeforeLabel('фамилия') || valueAfterLabel('фамилия');
+  let name = valueBeforeLabel('имя') || valueAfterLabel('имя');
+  let patronymic = valueBeforeLabel('отчество') || valueAfterLabel('отчество');
 
   // OCR sometimes drops the caption «Имя», while retaining the three values
   // in passport order: «Фамилия / САВЕЛЬЕВ / ВАЛЕНТИН / Отчество / ВЛАДИМИРОВИЧ».
