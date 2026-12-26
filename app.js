@@ -587,3 +587,5 @@ if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.ser
 // Trigger deploy for passport FIO value-before-label fix.
 
 // Trigger deploy for cloud OCR FIO parser runtime fix.
+
+// Trigger deploy for default Orenburg contract city and current date.
