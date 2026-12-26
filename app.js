@@ -307,10 +307,10 @@ function parseCandidates(text,role,options={}){
     m=v.match(/(\d{1,2})\s+([а-яё]+)\s+(\d{4})/);
     return m&&monthMap[m[2]]?new Date(+m[3],monthMap[m[2]]-1,+m[1]).getTime():0;
    };
-   const registrationEvents=[];let latestDeregistration=0;
+   const registrationEvents=[];let latestDeregistration={date:0,index:-1};
    for(let i=0;i<lines.length;i++){
     if(/СНЯТ\s+С\s+РЕГИСТРАЦИОННОГО\s+УЧЕТА/i.test(lines[i])){
-     for(let j=i;j<Math.min(lines.length,i+5);j++){const d=dateValue(lines[j]);if(d){latestDeregistration=Math.max(latestDeregistration,d);break;}}
+     for(let j=i;j<Math.min(lines.length,i+5);j++){const d=dateValue(lines[j]);if(d && (d>latestDeregistration.date || (d===latestDeregistration.date && i>latestDeregistration.index))){latestDeregistration={date:d,index:i};break;}}
     }
     if(!/ЗАРЕГИСТРИРОВАН(?:А|О)?/i.test(lines[i]))continue;
     let date= dateValue(lines[i]),dateLine=i;
@@ -331,10 +331,10 @@ function parseCandidates(text,role,options={}){
     const hasRegion=/(?:обл\.?|область|край|республик|автономн|г\.?\s*москва)/i.test(candidate);
     const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\s,])(?:ул|пр|пер)\.?[\s,]|\b[А-ЯЁ-]+\s+(?:ул\.?|пер\.?|проспект|пр-т)\b)/i.test(candidate);
     const hasLocality=/(?:город|гор\.?|(?:^|[\s:,.])г\.?\s*[А-ЯЁ]|село|деревн|пос[её]лок|пгт|район|р-н)/i.test(candidate);
-    if(candidate.length>=10&&hasRegion&&hasStreet&&hasLocality)registrationEvents.push({date,candidate});
+    if(candidate.length>=10&&hasRegion&&hasStreet&&hasLocality)registrationEvents.push({date,candidate,index:i});
    }
-   const eligible=registrationEvents.filter(event=>!latestDeregistration||event.date>=latestDeregistration).sort((a,b)=>b.date-a.date);
-   const selected=eligible[0]||(!latestDeregistration?registrationEvents.sort((a,b)=>b.date-a.date)[0]:null);
+   const eligible=registrationEvents.filter(event=>!latestDeregistration.date || event.date>latestDeregistration.date || (event.date===latestDeregistration.date && event.index>latestDeregistration.index)).sort((a,b)=>b.date-a.date || b.index-a.index);
+   const selected=eligible[0]||(!latestDeregistration.date?registrationEvents.sort((a,b)=>b.date-a.date || b.index-a.index)[0]:null);
    if(selected){address=selected.candidate;const hasHouse=/(?:д\.?|дом)\s*(?:№\s*)?\d+|\b\d+\s*(?:а|б|в)?\s*(?:корп|кв)/i.test(address);addressConfidence=hasHouse?'high':'medium';}
   }
   if(address&&address.length>8)add('Адрес регистрации',prefix+'reg_address',address,addressConfidence);
