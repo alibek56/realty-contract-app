@@ -13,7 +13,7 @@ const FIELDSETS={
   ['ФИО продавца в родительном падеже','seller_name_genitive','Продавец (доверитель)'],['Дата рождения продавца','seller_dob'],['Серия паспорта продавца','seller_passport_series'],['Номер паспорта продавца','seller_passport_number'],['Дата выдачи паспорта продавца','seller_passport_date'],['Кем выдан паспорт продавца','seller_passport_issuer'],['Код подразделения продавца','seller_passport_code'],['Адрес регистрации продавца','seller_reg_address'],
   ['ФИО покупателя','buyer_name','Покупатель'],['ФИО покупателя в дательном падеже','buyer_name_dative'],['Дата рождения покупателя','buyer_dob'],['Серия паспорта покупателя','buyer_passport_series'],['Номер паспорта покупателя','buyer_passport_number'],['Дата выдачи паспорта покупателя','buyer_passport_date'],['Кем выдан паспорт покупателя','buyer_passport_issuer'],['Код подразделения покупателя','buyer_passport_code'],['Адрес регистрации покупателя','buyer_reg_address'],
   ['Адрес квартиры','property_address','Объект недвижимости'],['Площадь, кв. м','property_area'],['Этаж прописью (например, втором)','property_floor_word'],['Кадастровый номер','cadastral_number'],['Площадь прописью','property_area_words'],['Статус регистрации жильцов (введите фразу целиком)','registered_persons'],
-  ['Полное основание права собственности (как в выписке)','ownership_basis','Право собственности'],['Дата регистрации права','ownership_reg_date'],['Номер записи регистрации','ownership_reg_number'],
+  ['Полное основание права собственности (как в выписке)','ownership_basis','Право собственности'],['Дата регистрации права','ownership_reg_date'],['Номер записи регистрации','ownership_reg_number'],['Ограничения / обременения по ЕГРН','encumbrances'],
   ['Цена цифрами','price_digits','Расчёт через Домклик'],['Цена прописью','price_words'],['Первоначальный взнос цифрами','down_payment_digits'],['Первоначальный взнос прописью','down_payment_words'],['Сумма кредита цифрами','loan_digits'],['Сумма кредита прописью','loan_words'],['Номер кредитного договора','loan_contract_number'],['Дата кредитного договора','loan_contract_date'],
   ['Дата доверенности','power_date','Доверенность'],['Серия доверенности','power_series'],['Номер доверенности','power_number'],['Реестровый номер доверенности','power_registry_number'],['ФИО нотариуса','notary_name'],['Семейное положение продавца на момент приобретения','seller_marital_status'],
   ['Счёт заёмщика в ПАО Сбербанк','borrower_bank_account','Банковские реквизиты'],['Лицевой счёт продавца','seller_bank_account'],
@@ -319,6 +319,23 @@ function parseCandidates(text,role){
  if(detectRegistrationPage(text,found)) return found.filter(x=>x.key.endsWith('_reg_address'));
  return found;
 }
+function parseEgrnCandidates(text){
+ const lines=linesOf(text),all=lines.join(' ').replace(/\s+/g,' '),found=[];
+ const add=(label,key,value,confidence='medium')=>{value=String(value||'').replace(/\s+/g,' ').replace(/^[\s:№-]+|[\s;]+$/g,'').trim();if(value&&formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]')&&!found.some(x=>x.key===key))found.push({label,key,value,confidence})};
+ const after=re=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){let v=(m[1]||'').trim();if(!v&&lines[i+1])v=lines[i+1].trim();if(v)return v}}return ''};
+ let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{5,}:\d+)/i);if(m)add('Кадастровый номер','cadastral_number',m[1],'high');
+ let addr=after(/(?:адрес\s+объекта\s+недвижимости|адрес\s+объекта|местоположение\s+объекта)\s*[:№-]?\s*(.*)/i);if(addr&&addr.length>8)add('Адрес объекта недвижимости','property_address',addr);
+ m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'high');
+ m=all.match(/(?:этаж|этажность)\s*[:№-]?\s*(\d{1,3})/i);
+ if(m){if(formRoot.querySelector('[data-key="property_floor"]'))add('Этаж','property_floor',m[1]);else if(formRoot.querySelector('[data-key="property_floor_word"]')){const floors=['','первом','втором','третьем','четвёртом','пятом','шестом','седьмом','восьмом','девятом','десятом','одиннадцатом','двенадцатом','тринадцатом','четырнадцатом','пятнадцатом','шестнадцатом','семнадцатом','восемнадцатом','девятнадцатом','двадцатом'];if(floors[Number(m[1])])add('Этаж','property_floor_word',floors[Number(m[1])]);}}
+ const right=after(/(?:документы?[- ]основания|основание\s+возникновения\s+права|документ[- ]основание|полное\s+основание\s+права)\s*[:№-]?\s*(.*)/i);if(right)add('Основание возникновения права','ownership_basis',right);
+ m=all.match(/(?:дата\s+государственной\s+регистрации\s+права|дата\s+регистрации\s+права|зарегистрировано)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);if(m)add('Дата регистрации права','ownership_reg_date',m[1].replace(/[\-/]/g,'.'),'high');
+ m=all.match(/(?:номер\s+государственной\s+регистрации\s+права|номер\s+записи\s+регистрации|номер\s+регистрации|запись\s+регистрации)\s*[:№-]?\s*([0-9:/-]{8,})/i);if(m)add('Номер записи регистрации','ownership_reg_number',m[1],'high');
+ const owner=after(/(?:правообладатель(?:и)?|собственник(?:и)?|фамилия\s*,?\s*имя\s*,?\s*отчество\s+правообладателя)\s*[:№-]?\s*(.*)/i);
+ if(owner&&owner.length>5&&!/не зарегистрир/i.test(owner)&&formRoot.querySelector('[data-key="seller_name"]'))add('Правообладатель (сверить с продавцом)','seller_name',owner,'medium');
+ const enc=after(/(?:ограничения\s+прав\s+и\s+обременения|ограничения\s*\/\s*обременения|обременения|ограничения)\s*[:№-]?\s*(.*)/i);if(enc&&enc.length>2)add('Ограничения и обременения','encumbrances',enc);
+ return found;
+}
 function detectRegistrationPage(text,candidates=[]){
  const value=String(text||'').replace(/Ё/g,'Е').toUpperCase();
 
@@ -414,8 +431,8 @@ async function handleOcrFiles(files){
  }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось обработать фотографии: '+(err.message||'ошибка OCR'),'error')}
  finally{button.disabled=false}
 }
-function renderCandidateList(list,role,hasText=true){
- const root=$('#candidates');root.replaceChildren();
+function renderCandidateList(list,role,hasText=true,targetSelector='#candidates'){
+ const root=$(targetSelector);root.replaceChildren();
  if(!hasText){root.textContent='Текст на фотографиях не распознан. Попробуйте снять документы ровно и без бликов.';return}
  if(!list.length){root.textContent='Подходящие поля на выбранных фотографиях не найдены. Проверьте распознанный текст.';return}
  let inserted=0;
@@ -576,7 +593,34 @@ $('#loadData').addEventListener('click',async()=>{const pw=$('#vaultPassword').v
 function downloadJSON(obj,name){const blob=new Blob([JSON.stringify(obj)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 $('#backupOut').addEventListener('click',async()=>{try{const rec=await getRecord();if(!rec)throw new Error('Сначала сохраните карточку');downloadJSON({format:'realty-vault-backup-v1',record:rec},'Резервная_копия_договора.json');setStatus('#vaultStatus','Экспортирована зашифрованная резервная копия.','ok')}catch(e){setStatus('#vaultStatus',e.message)}});
 $('#backupIn').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const obj=JSON.parse(await file.text());if(obj.format!=='realty-vault-backup-v1'||!obj.record?.cipher)throw new Error('Файл не похож на резервную копию этого приложения');const pw=$('#vaultPassword').value;if(pw.length<10)throw new Error('Введите пароль копии (не менее 10 символов)');await decryptRecord(obj.record,pw);await putRecord(obj.record);setStatus('#vaultStatus','Копия проверена и импортирована. Нажмите «Открыть сохранённое».','ok')}catch(err){setStatus('#vaultStatus','Импорт не выполнен: '+err.message,'error')}e.target.value=''});
-if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>$('#swState').textContent='Офлайн-кэш подключён').catch(()=>$('#swState').textContent='Офлайн-кэш не подключён'))}
+// Multi-page EGRN PDF recognition through Yandex Vision OCR.
+$('#egrnPdf').addEventListener('change',e=>{const file=e.target.files?.[0];$('#egrnFileName').textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(2)+' МБ':'PDF до 10 МБ, не более 200 страниц.'});
+$('#egrnAnalyze').addEventListener('click',async()=>{
+ const file=$('#egrnPdf').files?.[0];if(!file){setStatus('#egrnStatus','Сначала выберите PDF выписки ЕГРН.','error');return}
+ if(file.size>10*1024*1024){setStatus('#egrnStatus','Размер PDF превышает 10 МБ. Уменьшите файл и повторите.','error');return}
+ if(!$('#egrnConsent').checked){setStatus('#egrnStatus','Для отправки выписки в Yandex Cloud подтвердите согласие.','error');return}
+ const btn=$('#egrnAnalyze');btn.disabled=true;$('#egrnCandidates').replaceChildren();$('#egrnText').value='';
+ try{
+  setStatus('#egrnStatus','Подготавливаю PDF для Yandex Cloud…');
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  const start=await fetch('/api/egrn/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pdfBase64:btoa(binary)})});
+  const started=await start.json().catch(()=>({}));if(!start.ok||!started.operationId)throw new Error(started.error||'Не удалось запустить распознавание PDF.');
+  let rawText='';
+  for(let attempt=0;attempt<300;attempt++){
+   setStatus('#egrnStatus',`Yandex Cloud распознаёт выписку… проверка ${attempt+1}.`);
+   await new Promise(resolve=>setTimeout(resolve,2000));
+   const response=await fetch('/api/egrn/result?operationId='+encodeURIComponent(started.operationId),{cache:'no-store'});const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||'Ошибка получения результата OCR.');
+   if(result.ready){rawText=result.rawText;break}
+  }
+  if(!rawText)throw new Error('Yandex Cloud не завершил распознавание за 10 минут. Попробуйте позже.');
+  const pages=rawText.split(/\r?\n/).filter(x=>x.trim()).map(line=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean);
+  const recognized=pages.map(page=>getCloudText(page)).filter(Boolean).join('\n\n');if(!recognized)throw new Error('Яндекс вернул результат, но текст страниц извлечь не удалось.');
+  $('#egrnText').value=recognized;const candidates=parseEgrnCandidates(recognized);renderCandidateList(candidates,'property',true,'#egrnCandidates');
+  setStatus('#egrnStatus',`Выписка распознана: страниц ${pages.length}. Найдено полей для проверки: ${candidates.length}. Отметьте значения и нажмите «Подставить отмеченные значения».`,'ok');
+ }catch(err){console.error(err);setStatus('#egrnStatus','Не удалось обработать выписку: '+(err.message||'ошибка'),'error')}finally{btn.disabled=false}
+});
+\nif('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>$('#swState').textContent='Офлайн-кэш подключён').catch(()=>$('#swState').textContent='Офлайн-кэш не подключён'))}
 
 // Production deploy trigger after FIO parser correction.
 
