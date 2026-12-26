@@ -565,3 +565,5 @@ if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.ser
 // Deploy trigger: block unsafe unlabelled FIO fallback.
 
 // Trigger deploy for passport FIO value-before-label fix.
+
+// Trigger deploy for cloud OCR FIO parser runtime fix.
