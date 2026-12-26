@@ -73,7 +73,7 @@ function labelledValue(lines, labelRe, stopRe){
  }
  return '';
 }
-function parseCandidates(text,role){
+function parseCandidates(text,role,options={}){
  const lines=linesOf(text), all=lines.join('\n'), found=[];
  const hasField=key=>!!formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]');
  const add=(label,key,value,confidence='high')=>{
@@ -210,7 +210,11 @@ function parseCandidates(text,role){
   }
   if(dob)add('Дата рождения',prefix+'dob',dob);
 
-  let m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
+  // Prefer the passport MRZ: ten digits encode series + document number.
+  let mrzDocument=all.match(/(?:^|[^0-9])(\d{10})\s*RUS\s*\d{6}/im);
+  let m=null;
+  if(mrzDocument){const digits=mrzDocument[1];m=[digits,digits.slice(0,4),digits.slice(4)];}
+  if(!m)m=all.match(/(?:серия\s*(?:и\s*)?номер\s+паспорта|паспорт|серия)\s*[:№-]?\s*(\d{2}\s?\d{2})\s*(?:(?:номер|№)\s*)?(\d{6})/i);
   if(!m)m=all.match(/серия\s*(\d{2}\s?\d{2})\s*(?:номер|№)\s*(\d{6})/i);
   if(!m)m=all.match(/(?:^|\n)\s*(\d{2})\s?(\d{2})\s+(\d{6})(?:\s|$)/);
 
@@ -233,23 +237,21 @@ function parseCandidates(text,role){
   }
   if(m)add('Дата выдачи паспорта',prefix+'passport_date',m[1].replace(/[\-/]/g,'.'));
 
-  m=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
-  if(m)add('Код подразделения',prefix+'passport_code',m[1].replace(/[–—]/g,'-').replace(/\s/g,''));
+  // OCR may place the code before its caption: take the first code after issue date.
+  let codeMatch=all.match(/\d{2}[.\-/]\d{2}[.\-/]\d{4}[\s\S]{0,100}?(\d{3}\s*[-–—]\s*\d{3})/i);
+  if(!codeMatch)codeMatch=all.match(/код\s+подразделения\s*[:№-]?\s*(\d{3}\s*[-–—]\s*\d{3})/i);
+  if(codeMatch)add('Код подразделения',prefix+'passport_code',codeMatch[1].replace(/[–—]/g,'-').replace(/\s/g,''));
 
   // Орган выдачи: начинаем строго с названия ведомства, отсекая мусор OCR перед ним.
    const issuerMarker = /(?:УМВД|ГУ\s*МВД|МВД\s+РОССИИ|УФМС|ОТДЕЛОМ\s+УФМС|ОТДЕЛЕНИЕМ\s+УФМС)/i;
    let issuer = '';
    const issuerStartLine = lines.findIndex(x => issuerMarker.test(x));
    if (issuerStartLine >= 0) {
-     const firstLine = lines[issuerStartLine];
-     const markerMatch = firstLine.match(issuerMarker);
-     const issuerParts = markerMatch ? [firstLine.slice(markerMatch.index).trim()] : [];
-     for (let j = issuerStartLine + 1; j < Math.min(lines.length, issuerStartLine + 3); j++) {
-       const next = lines[j].trim();
-       if (/^(ОБЛАСТИ|КРАЯ|РЕСПУБЛИКИ)$/i.test(next)) issuerParts.push(next);
-       else break;
-     }
-     issuer = issuerParts.join(' ').replace(/\s+/g, ' ').trim();
+     const issuerText=lines.slice(issuerStartLine,Math.min(lines.length,issuerStartLine+6))
+       .join(' ')
+       .split(/(?:дата\s+выдачи|код\s+подразделения|личный\s+код|фамилия)/i)[0];
+     const markerMatch=issuerText.match(issuerMarker);
+     issuer=markerMatch?issuerText.slice(markerMatch.index).replace(/\s+/g,' ').trim():'';
    }
    if (!issuer) {
      const labelled = labelledValue(lines,/^(?:(?:паспорт\s+)?кем\s+выдан|(?:паспорт\s+)?выдан(?:о)?|орган,\s*выдавший\s+документ)\s*[:№-]?\s*/i,/(?:\s+код\s+подразделения|\s+\d{2}\.\d{2}\.\d{4})/i);
@@ -314,7 +316,9 @@ function parseCandidates(text,role){
     const district=block.some(x=>/^[А-ЯЁ-]{6,}(?:СКИЙ|СКОГО|СКАЯ)$/i.test(x));
     if(hasRegion && (hasCity||district) && hasStreet && joined.length>=12){
      address=joined;
-     addressConfidence='high';
+     const hasHouseNumber=/(?:д\.?|дом)\s*(?:№\s*)?\d+/i.test(joined);
+     const deregistered=/СНЯТ\s+С\s+РЕГИСТРАЦИОННОГО\s+УЧЕТА/i.test(all);
+     addressConfidence=hasHouseNumber&&!deregistered?'high':'medium';
     }
    }
   }
@@ -357,7 +361,7 @@ function parseCandidates(text,role){
  }
 
  // Страница регистрации никогда не должна отдавать паспортные поля.
- if(detectRegistrationPage(text,found)) return found.filter(x=>x.key.endsWith('_reg_address'));
+ if(!options.includeMixedDocument && detectRegistrationPage(text,found)) return found.filter(x=>x.key.endsWith('_reg_address'));
  return found;
 }
 function parseEgrnCandidates(text){
@@ -471,7 +475,7 @@ async function handleOcrFiles(files){
     else {const result=await runOcr(file);text=cleanOcrText(result.data&&result.data.text||'')}
     allTexts.push((pdf?'PDF':'ФОТО')+' '+(i+1)+': '+file.name+'\n'+text);
     if(!text)continue;
-    let candidates=role==='property'?parseEgrnCandidates(text):parseCandidates(text,role);
+    let candidates=role==='property'?parseEgrnCandidates(text):parseCandidates(text,role,{includeMixedDocument:pdf});
     if(role!=='property'&&!pdf){
      const isRegistration=detectRegistrationPage(text,candidates);
      candidates=isRegistration?candidates.filter(c=>c.key.endsWith('_reg_address')):candidates.filter(c=>!c.key.endsWith('_reg_address'));
