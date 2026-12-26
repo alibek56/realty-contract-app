@@ -186,7 +186,9 @@ function parseCandidates(text,role,options={}){
     : (role==='seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
   const personConfidence=personField==='seller_name_genitive'?'medium':'high';
   const parts=[surname,name,patronymic].map(tidyPerson);
-  if(personField && parts.every(x=>x.length>1)) {
+  const forbiddenNameTokens=new Set(['РОССИЯ','РОССИЙСКАЯ','ФЕДЕРАЦИЯ','ПАСПОРТ','КРАЙ','ОБЛАСТЬ','КРАСНОЯРСКИЙ','КРАСНОЯРСКА','УФМС','МВД','ОТДЕЛОМ']);
+  const validFio=parts.every(x=>x.length>1&&!forbiddenNameTokens.has(x))&&new Set(parts).size===3;
+  if(personField && validFio) {
     // Never guess FIO order from an unstructured OCR line: some passport scans
     // are returned as "имя отчество фамилия". Only labelled surname/name/patronymic
     // values are safe to assemble into the contract field.
@@ -448,6 +450,33 @@ async function getOcrWorker(){
  return ocrWorkerPromise;
 }
 function prepareOcrImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const max=2600,scale=Math.min(2.2,max/Math.max(img.naturalWidth,img.naturalHeight));const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);const data=ctx.getImageData(0,0,w,h),d=data.data;for(let i=0;i<d.length;i+=4){const gray=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];const contrast=Math.max(0,Math.min(255,(gray-128)*1.35+128));d[i]=d[i+1]=d[i+2]=contrast;}ctx.putImageData(data,0,0);URL.revokeObjectURL(url);resolve(canvas)}catch(e){URL.revokeObjectURL(url);reject(e)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Не удалось открыть изображение. Для HEIC попробуйте сохранить фото как JPEG.'))};img.src=url})}
+async function recognizePassportLocal(file){
+ const worker=await getOcrWorker(),canvas=await prepareOcrImage(file),regions=[];
+ const addRegion=(name,x,y,w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));c.getContext('2d').drawImage(canvas,x,y,w,h,0,0,c.width,c.height);regions.push({name,canvas:c});};
+ const W=canvas.width,H=canvas.height;
+ regions.push({name:'полное фото',canvas});
+ addRegion('нижняя часть паспорта',0,H*.38,W,H*.62);
+ if(W/H>1.08){
+  addRegion('страница с фотографией и ФИО',0,H*.42,W*.55,H*.58);
+  addRegion('штамп регистрации',W*.50,0,W*.50,H*.40);
+  addRegion('данные выдачи паспорта',0,0,W*.55,H*.48);
+ }else{
+  addRegion('верхняя часть паспорта',0,0,W,H*.55);
+  addRegion('нижняя часть паспорта',0,H*.45,W,H*.55);
+ }
+ const texts=[];
+ try{
+  await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
+  for(const region of regions){
+   const result=await worker.recognize(region.canvas);
+   const text=cleanOcrText(result?.data?.text||'');
+   if(text)texts.push('ЛОКАЛЬНОЕ OCR — '+region.name+'\n'+text);
+  }
+ }finally{
+  await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'}).catch(()=>{});
+ }
+ return texts.join('\n\n');
+}
 async function handleOcrFiles(files){
  const selected=Array.from(files||[]).filter(Boolean);if(!selected.length)return;
  const isPdf=f=>f.type==='application/pdf'||/\\.pdf$/i.test(f.name||'');
@@ -463,10 +492,24 @@ async function handleOcrFiles(files){
   for(let i=0;i<selected.length;i++){
    const file=selected[i],pdf=isPdf(file);
    setStatus('#ocrProgress','Отправляем файл в Yandex Cloud: '+(i+1)+' из '+selected.length+'…');
-   const text=cleanOcrText(pdf?await recognizeEgrnPdf(file):await recognizeEgrnImage(file));
-   if(!text)throw new Error('Yandex Cloud не вернул распознанный текст для '+file.name+'.');
+   const cloudText=cleanOcrText(pdf?await recognizeEgrnPdf(file):await recognizeEgrnImage(file));
+   if(!cloudText)throw new Error('Yandex Cloud не вернул распознанный текст для '+file.name+'.');
+   let localText='';
+   if(!pdf&&['seller','buyer','representative'].includes(role)){
+    try{setStatus('#ocrProgress','Дополнительно читаем фото локально в браузере…');localText=await recognizePassportLocal(file);}
+    catch(localError){console.warn('Локальный OCR недоступен:',localError);setStatus('#ocrProgress','Локальный OCR недоступен; используем результат Yandex Cloud.');}
+   }
+   const text=[cloudText,localText].filter(Boolean).join('\\n\\n');
    allTexts.push((pdf?'PDF ':'ФОТО ')+file.name+'\\n'+text);
    let candidates=role==='property'?parseEgrnCandidates(text):parseCandidates(text,role,{includeMixedDocument:pdf});
+   if(localText&&role!=='property'){
+    const localCandidates=parseCandidates(localText,role,{includeMixedDocument:false});
+    for(const localCandidate of localCandidates){
+     const idx=candidates.findIndex(x=>x.key===localCandidate.key);
+     if(idx<0)candidates.push(localCandidate);
+     else if(localCandidate.key.endsWith('_name')&&!/\\bРОССИЯ\\b|\\bФЕДЕРАЦИЯ\\b/i.test(localCandidate.value)&&new Set(localCandidate.value.split(/\\s+/)).size===3)candidates[idx]=localCandidate;
+    }
+   }
    if(role!=='property'&&!pdf){const isRegistration=detectRegistrationPage(text,candidates);candidates=isRegistration?candidates.filter(c=>c.key.endsWith('_reg_address')):candidates.filter(c=>!c.key.endsWith('_reg_address'));}
    for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
   }
