@@ -553,3 +553,5 @@ $('#backupIn').addEventListener('change',async e=>{const file=e.target.files[0];
 if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>$('#swState').textContent='Офлайн-кэш подключён').catch(()=>$('#swState').textContent='Офлайн-кэш не подключён'))}
 
 // Production deploy trigger after FIO parser correction.
+
+// Production deploy trigger: OCR FIO label-boundary fix.
