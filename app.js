@@ -126,6 +126,27 @@ function parseCandidates(text,role){
   let name = valueBeforeLabel('имя') || valueAfterLabel('имя');
   let patronymic = valueBeforeLabel('отчество') || valueAfterLabel('отчество');
 
+  // OCR sometimes drops the caption «Имя», while retaining the three values
+  // in passport order: «Фамилия / САВЕЛЬЕВ / ВАЛЕНТИН / Отчество / ВЛАДИМИРОВИЧ».
+  // If surname and patronymic are anchored by their captions, safely take the
+  // single uppercase token between them as the given name.
+  if(!name && surname && patronymic){
+    let surnameValueIndex=-1, patronymicLabelIndex=-1;
+    for(let i=0;i<lines.length;i++){
+      if(surnameValueIndex<0 && cleanNameToken(lines[i])===surname) surnameValueIndex=i;
+      if(surnameValueIndex>=0 && i>surnameValueIndex &&
+         /^\\s*отчество\\s*[:№-]?\\s*$/i.test(lines[i])) {patronymicLabelIndex=i;break;}
+    }
+    if(surnameValueIndex>=0 && patronymicLabelIndex>surnameValueIndex){
+      for(let i=surnameValueIndex+1;i<patronymicLabelIndex;i++){
+        const candidate=cleanNameToken(lines[i]);
+        if(candidate && candidate!==surname && candidate!==patronymic){
+          name=candidate;break;
+        }
+      }
+    }
+  }
+
   // Fallback for OCR that returns all three labels and values on one line.
   if(!surname || !name || !patronymic){
     const inline = flatPersonText.match(/([А-ЯЁ-]{2,})\\s+фамилия\\s+([А-ЯЁ-]{2,})\\s+имя\\s+([А-ЯЁ-]{2,})\\s+отчество/i);
