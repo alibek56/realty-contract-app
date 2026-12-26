@@ -28,7 +28,13 @@ export default {
       try{
         const upstream=await fetch("https://ai.api.cloud.yandex.net/ocr/v1/getRecognition?operationId="+encodeURIComponent(operationId),{headers:{"Authorization":`Api-Key ${apiKey}`,"x-folder-id":folderId}});
         const rawText=await upstream.text();
-        if(!upstream.ok)return Response.json({error:rawText.slice(0,1000)||`Yandex OCR: ошибка ${upstream.status}.`},{status:upstream.status});
+        if(!upstream.ok){
+          // Yandex Vision returns HTTP 404 while an asynchronous PDF operation is still running.
+          if(upstream.status===404&&/operation data is not ready|not ready/i.test(rawText)){
+            return Response.json({ready:false,rawText:""},{headers:{"Cache-Control":"no-store"}});
+          }
+          return Response.json({error:rawText.slice(0,1000)||`Yandex OCR: ошибка ${upstream.status}.`},{status:upstream.status});
+        }
         return Response.json({ready:!!rawText.trim(),rawText},{headers:{"Cache-Control":"no-store"}});
       }catch(error){return Response.json({error:error?.message||"Не удалось получить результат Yandex Cloud."},{status:502})}
     }
