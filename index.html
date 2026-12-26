@@ -34,7 +34,14 @@
     <div id="candidates" class="candidates"></div>
     <p class="muted smallnote">Даже качественный OCR может ошибаться. Автоматически внесённые данные обязательно сверьте с оригиналом; сомнительные поля не заполняются автоматически.</p>
   </section>
-  <section class="panel">
+  <section class="panel" id="egrnPanel">
+<div class="stephead"><span class="step">ЕГРН</span><div><h2>Выписка из ЕГРН (PDF)</h2><p>Загрузите выписку — Yandex Cloud распознает страницы и предложит заполнить сведения об объекте и праве собственности.</p></div></div>
+<label class="filebutton" for="egrnPdf">Выбрать PDF выписки ЕГРН</label><input id="egrnPdf" type="file" accept="application/pdf,.pdf" hidden>
+<p id="egrnFileName" class="muted smallnote">PDF до 10 МБ, не более 200 страниц.</p>
+<label class="confirm cloud-consent"><input type="checkbox" id="egrnConsent"><span><b>Разрешаю отправить выписку ЕГРН в Yandex Cloud.</b> Документ может содержать персональные данные собственников. Он будет передан Яндексу для распознавания.</span></label>
+<button class="secondary" type="button" id="egrnAnalyze">Распознать и заполнить сведения</button><p id="egrnStatus" class="status" aria-live="polite"></p>
+<label class="field"><span>Текст выписки (результат распознавания)</span><textarea id="egrnText" rows="7" placeholder="После обработки PDF здесь появится распознанный текст по страницам…" readonly></textarea></label>
+<div id="egrnCandidates" class="candidates"></div><p class="muted smallnote">Проверьте предложенные значения по оригиналу выписки. Автоматическая юридическая проверка актуальности сведений не выполняется.</p></section><section class="panel">
     <div class="stephead"><span class="step">4</span><div><h2>Сохранение и документ</h2><p>Карточка сделки хранится в зашифрованном локальном хранилище.</p></div></div>
     <div class="vault"><label class="field"><span>Пароль для локального хранилища</span><input id="vaultPassword" type="password" autocomplete="new-password" placeholder="Не менее 10 символов"></label><div class="actions"><button class="secondary" id="saveData">Зашифровать и сохранить</button><button class="secondary" id="loadData">Открыть сохранённое</button></div><div class="actions"><button class="textbutton" id="backupOut">Экспорт зашифрованной копии</button><label class="filebutton">Импорт копии<input id="backupIn" type="file" accept=".json,application/json"></label></div><p id="vaultStatus" class="status" aria-live="polite"></p></div>
     <label class="confirm"><input type="checkbox" id="reviewConfirm"><span>Я проверил(а) внесённые данные, стороны, реквизиты объекта и незаполненные поля. Я понимаю, что приложение не проверяет юридическую действительность сведений.</span></label>
