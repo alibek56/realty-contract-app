@@ -633,3 +633,5 @@ $('#egrnAnalyze').addEventListener('click',async()=>{
 // Trigger deploy for cloud OCR FIO parser runtime fix.
 
 // Trigger deploy for default Orenburg contract city and current date.
+
+// Trigger deploy for EGRN PDF import and Yandex Cloud async OCR.
