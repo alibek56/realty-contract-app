@@ -313,6 +313,9 @@ function parseCandidates(text,role){
      /(?:^|\s)[А-ЯЁ][А-ЯЁ -]{2,}\s*,\s*(?:УЛ\.?|УЛИЦА|ПР\.?|ПЕР\.?)/i.test(joined);
     const district=block.some(x=>/^[А-ЯЁ-]{6,}(?:СКИЙ|СКОГО|СКАЯ)$/i.test(x));
     if(hasRegion && (hasCity||district) && hasStreet && joined.length>=12){
+     address=joined;
+     addressConfidence='high';
+    }
    }
   }
   // Страница со штампом регистрации: берём только адрес.
@@ -447,7 +450,7 @@ async function runOcr(file){
  const second=await worker.recognize(binary);
  return Number(second.data&&second.data.confidence||0)>Number(first.data&&first.data.confidence||0)?second:first;
 }
-async async function handleOcrFiles(files){
+async function handleOcrFiles(files){
  const selected=files.filter(Boolean);
  if(!selected.length)return;
  const isPdfFile=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
