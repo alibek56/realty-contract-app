@@ -18,7 +18,7 @@ const parseCandidates = new Function(
   { escape: value => value },
   value => String(value || '').replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean),
   value => String(value || '').replace(/\u00a0/g, ' ').trim(),
-  value => String(value || '').replace(/[0-9|<>\\[\\]{}]/g, ' ').replace(/[^А-ЯЁа-яё -]/g, ' ').replace(/\\s+/g, ' ').trim().toLocaleUpperCase('ru-RU'),
+  value => String(value || '').replace(/[0-9|<>\[\]{}]/g, ' ').replace(/[^А-ЯЁа-яё -]/g, ' ').replace(/\s+/g, ' ').trim().toLocaleUpperCase('ru-RU'),
   () => '',
   () => false
 );
