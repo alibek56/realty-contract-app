@@ -325,7 +325,7 @@ function parseCandidates(text,role,options={}){
      if(dateValue(raw))break;
      let part=raw.replace(/^\s*(?:рег[- ]?н|регион|район|пункт|насел[её]нный\s+пункт|улица|ул\.?|дом|д\.?|корп(?:ус)?|кв(?:артира)?|р[- ]?н)\s*[:№-]?\s*/i,'');
      part=part.replace(/\s+/g,' ').trim();
-     if(part&&/[А-ЯЁа-яё]/.test(part))parts.push(part);
+     if(part&&(/[А-ЯЁа-яё]/.test(part)||/^д\.?\s*\d/i.test(raw)||/^\d+\s*(?:а|б|в)?\s*(?:корп|кв)/i.test(raw)))parts.push(part);
     }
     const candidate=parts.join(' ').replace(/\s*,\s*/g,', ').replace(/\s+/g,' ').trim();
     const hasRegion=/(?:обл\.?|область|край|республик|автономн|г\.?\s*москва)/i.test(candidate);
