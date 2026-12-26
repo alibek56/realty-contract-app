@@ -36,7 +36,7 @@
   </section>
   <section class="panel" id="egrnPanel">
 <div class="stephead"><span class="step">ЕГРН</span><div><h2>Выписка из ЕГРН</h2><p>Загрузите выписку — Yandex Cloud распознает страницы и предложит заполнить сведения об объекте и праве собственности.</p></div></div>
-<button class="filebutton" type="button" id="egrnChoose">Выбрать PDF или фотографии из медиатеки</button><input id="egrnFiles" type="file" accept="application/pdf,.pdf,image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+<label class="filebutton egrn-file-picker"><span>Выбрать PDF или фотографии из медиатеки</span><input id="egrnFiles" type="file" accept="application/pdf,.pdf,image/*,.heic,.heif" multiple aria-label="Выбрать PDF или фотографии из медиатеки" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2"></label>
 <p id="egrnFileName" class="muted smallnote">Можно выбрать один PDF или несколько фотографий страниц выписки (JPG, PNG, HEIC). Несколько файлов — одновременно.</p>
 <label class="confirm cloud-consent"><input type="checkbox" id="egrnConsent"><span><b>Разрешаю отправить выписку ЕГРН в Yandex Cloud.</b> Документ может содержать персональные данные собственников. Он будет передан Яндексу для распознавания.</span></label>
 <button class="secondary" type="button" id="egrnAnalyze">Распознать и заполнить сведения</button><p id="egrnStatus" class="status" aria-live="polite"></p>
