@@ -320,20 +320,68 @@ function parseCandidates(text,role){
  return found;
 }
 function parseEgrnCandidates(text){
- const lines=linesOf(text),all=lines.join(' ').replace(/\s+/g,' '),found=[];
- const add=(label,key,value,confidence='medium')=>{value=String(value||'').replace(/\s+/g,' ').replace(/^[\s:№-]+|[\s;]+$/g,'').trim();if(value&&formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]')&&!found.some(x=>x.key===key))found.push({label,key,value,confidence})};
- const after=re=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(m){let v=(m[1]||'').trim();if(!v&&lines[i+1])v=lines[i+1].trim();if(v)return v}}return ''};
- let m=all.match(/кадастров(?:ый|ого)\s+номер\s*[:№-]?\s*(\d{2}:\d{2}:\d{5,}:\d+)/i);if(m)add('Кадастровый номер','cadastral_number',m[1],'high');
- let addr=after(/(?:адрес\s+объекта\s+недвижимости|адрес\s+объекта|местоположение\s+объекта)\s*[:№-]?\s*(.*)/i);if(addr&&addr.length>8)add('Адрес объекта недвижимости','property_address',addr);
- m=all.match(/(?:общая\s+)?площадь\s*[:№-]?\s*(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:кв\.?\s*м|м²)?/i);if(m)add('Площадь объекта','property_area',m[1].replace(',','.'),'high');
- m=all.match(/(?:этаж|этажность)\s*[:№-]?\s*(\d{1,3})/i);
- if(m){if(formRoot.querySelector('[data-key="property_floor"]'))add('Этаж','property_floor',m[1]);else if(formRoot.querySelector('[data-key="property_floor_word"]')){const floors=['','первом','втором','третьем','четвёртом','пятом','шестом','седьмом','восьмом','девятом','десятом','одиннадцатом','двенадцатом','тринадцатом','четырнадцатом','пятнадцатом','шестнадцатом','семнадцатом','восемнадцатом','девятнадцатом','двадцатом'];if(floors[Number(m[1])])add('Этаж','property_floor_word',floors[Number(m[1])]);}}
- const right=after(/(?:документы?[- ]основания|основание\s+возникновения\s+права|документ[- ]основание|полное\s+основание\s+права)\s*[:№-]?\s*(.*)/i);if(right)add('Основание возникновения права','ownership_basis',right);
- m=all.match(/(?:дата\s+государственной\s+регистрации\s+права|дата\s+регистрации\s+права|зарегистрировано)\s*[:№-]?\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4})/i);if(m)add('Дата регистрации права','ownership_reg_date',m[1].replace(/[\-/]/g,'.'),'high');
- m=all.match(/(?:номер\s+государственной\s+регистрации\s+права|номер\s+записи\s+регистрации|номер\s+регистрации|запись\s+регистрации)\s*[:№-]?\s*([0-9:/-]{8,})/i);if(m)add('Номер записи регистрации','ownership_reg_number',m[1],'high');
- const owner=after(/(?:правообладатель(?:и)?|собственник(?:и)?|фамилия\s*,?\s*имя\s*,?\s*отчество\s+правообладателя)\s*[:№-]?\s*(.*)/i);
- if(owner&&owner.length>5&&!/не зарегистрир/i.test(owner)&&formRoot.querySelector('[data-key="seller_name"]'))add('Правообладатель (сверить с продавцом)','seller_name',owner,'medium');
- const enc=after(/(?:ограничения\s+прав\s+и\s+обременения|ограничения\s*\/\s*обременения|обременения|ограничения)\s*[:№-]?\s*(.*)/i);if(enc&&enc.length>2)add('Ограничения и обременения','encumbrances',enc);
+ const lines=linesOf(text),found=[];
+ const hasField=key=>!!formRoot.querySelector('[data-key="'+CSS.escape(key)+'"]');
+ const add=(label,key,value,confidence='high')=>{
+  value=String(value||'').replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').trim();
+  if(value&&hasField(key)&&!found.some(x=>x.key===key))found.push({label,key,value,confidence});
+ };
+ const cleanValue=value=>String(value||'').replace(/^[\s:№–—-]+|[\s;]+$/g,'').trim();
+ const nextValue=(re,source=lines)=>{
+  for(let i=0;i<source.length;i++){
+   const m=source[i].match(re);if(!m)continue;
+   let value=cleanValue(m[1]||'');
+   if(!value&&source[i+1])value=cleanValue(source[i+1]);
+   return value;
+  }
+  return '';
+ };
+ const address=(()=>{
+  for(let i=0;i<lines.length;i++){
+   const m=lines[i].match(/^\s*адрес\s*\(\s*местоположение\s*\)\s*[:№-]?\s*(.*)$/i);
+   if(!m)continue;
+   const parts=[cleanValue(m[1])];
+   for(let j=i+1;j<lines.length&&j<=i+3;j++){
+    if(/^(?:номер,?\s*тип\s*этажа|площадь|назначение|наименование|кадастровая стоимость|сведения о кадастровом инженере|вид объекта|кадастровый номер)\b/i.test(lines[j]))break;
+    if(lines[j])parts.push(cleanValue(lines[j]));
+   }
+   return parts.filter(Boolean).join(' ').trim();
+  }
+  return nextValue(/^\s*адрес(?:\s+объекта(?:\s+недвижимости)?)?\s*[:№-]?\s*(.*)$/i);
+ })();
+ const cadastral=nextValue(/^\s*кадастровый\s+номер\s*[:№-]?\s*(.*)$/i);
+ if(cadastral&&/^\d{2}:\d{2}:\d+:\d+$/.test(cadastral))add('Кадастровый номер','cadastral_number',cadastral);
+ if(address&&address.length>8)add('Адрес объекта недвижимости','property_address',address);
+ const area=nextValue(/^\s*площадь(?:,\s*м[²2])?\s*[:№-]?\s*(.*)$/i);
+ const areaMatch=area.match(/^(\d{1,4}(?:[.,]\d{1,2})?)(?:\s*(?:м[²2]|кв\.?\s*м))?$/i);
+ if(areaMatch)add('Площадь, кв. м','property_area',areaMatch[1].replace(',','.'));
+ const floor=nextValue(/^\s*номер,?\s*тип\s*этажа\s*[:№-]?\s*(.*)$/i)||nextValue(/^\s*этаж\s*[:№-]?\s*(.*)$/i);
+ if(floor&&hasField('property_floor'))add('Этаж','property_floor',floor);
+ else if(floor&&hasField('property_floor_word')){
+  const n=floor.match(/\d{1,3}/),words=['','первом','втором','третьем','четвёртом','пятом','шестом','седьмом','восьмом','девятом','десятом','одиннадцатом','двенадцатом','тринадцатом','четырнадцатом','пятнадцатом','шестнадцатом','семнадцатом','восемнадцатом','девятнадцатом','двадцатом'];
+  if(n&&words[Number(n[0])])add('Этаж','property_floor_word',words[Number(n[0])],'medium');
+ }
+ // Берём только запись, в которой явно указано, что право действует.
+ const recordStarts=[];
+ for(let i=0;i<lines.length;i++)if(/^\s*1\.\d{1,2}\s*(?:\S.*)?$/i.test(lines[i]))recordStarts.push(i);
+ const activeIndex=lines.findIndex(line=>/право на недвижимость действующее/i.test(line));
+ if(activeIndex>=0){
+  let begin=0;for(const idx of recordStarts){if(idx<=activeIndex)begin=idx;else break}
+  let finish=lines.length;for(const idx of recordStarts){if(idx>activeIndex){finish=idx;break}}
+  const activeRecord=lines.slice(begin,finish);
+  const registrationLine=nextValue(/^\s*вид,?\s*номер\s+и\s+дата\s+государственной\s+регистрации\s+права\s*[:№-]?\s*(.*)$/i,activeRecord);
+  const regNumber=registrationLine.match(/\b\d{2}:\d{2}:\d+:\d+-\d+\/\d+\/\d{4}-\d+\b/)||registrationLine.match(/\b\d{2}-\d{2}-\d{2}\/\d{3}\/\d{4}-\d+\b/);
+  const regDate=registrationLine.match(/\b\d{2}\.\d{2}\.\d{4}\b/);
+  const basis=nextValue(/^\s*основание\s+государственной\s+регистрации\s*[:№-]?\s*(.*)$/i,activeRecord);
+  if(basis&&!/^данные отсутствуют$/i.test(basis))add('Основание права собственности','ownership_basis',basis);
+  if(regDate)add('Дата регистрации права','ownership_reg_date',regDate[0]);
+  if(regNumber)add('Номер записи регистрации','ownership_reg_number',regNumber[0]);
+ }
+ const encumbrance=nextValue(/^\s*ограничение\s+прав\s+и\s+обременение\s+объекта\s+недвижимости\s*[:№-]?\s*(.*)$/i)||
+                   nextValue(/^\s*ограничения\s*\/\s*обременения(?:\s+по\s+егрн)?\s*[:№-]?\s*(.*)$/i);
+ if(encumbrance)add('Ограничения / обременения по ЕГРН','encumbrances',encumbrance);
+ // В стандартной выписке ЕГРН нет сведений о зарегистрированных жильцах.
+ // Не заполняем поле registered_persons догадкой.
  return found;
 }
 function detectRegistrationPage(text,candidates=[]){
