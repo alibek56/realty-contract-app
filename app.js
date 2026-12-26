@@ -156,6 +156,23 @@ function parseCandidates(text,role){
       patronymic=patronymic||cleanNameToken(inline[3]);
     }
   }
+  // Prefer the machine-readable passport zone for surname and given name.
+  // OCR often shifts the captions «Имя» / «Отчество» on photographed passports.
+  const mrzLine=lines.find(x=>/P[N<]?RUS[A-Z<]{8,}/i.test(x));
+  const mrzMatch=mrzLine&&mrzLine.match(/P[N<]?RUS([A-Z<]{8,})/i);
+  if(mrzMatch){
+    const nameParts=mrzMatch[1].split('<<');
+    const mrzSurname=(nameParts[0]||'').replace(/</g,'').trim();
+    const given=(nameParts[1]||'').split('<').filter(Boolean);
+    const transliterate=value=>{
+      const map={A:'А',B:'Б',C:'К',D:'Д',E:'Е',F:'Ф',G:'Г',H:'Х',I:'И',J:'Ж',K:'К',L:'Л',M:'М',N:'Н',O:'О',P:'П',Q:'К',R:'Р',S:'С',T:'Т',U:'У',V:'В',W:'В',X:'КС',Y:'Ы',Z:'З'};
+      return value.split('').map(ch=>map[ch]||'').join('');
+    };
+    if(/^[A-Z]{3,}$/i.test(mrzSurname))surname=transliterate(mrzSurname);
+    if(given[0]&&/^[A-Z]{3,}$/i.test(given[0]))name=transliterate(given[0]);
+    // Keep patronymic from the Cyrillic «Отчество» label; never use a clipped MRZ tail.
+  }
+
   const personField=hasField(prefix+'name')
     ? prefix+'name'
     : (role==='seller' && hasField('seller_name_genitive') ? 'seller_name_genitive' : '');
@@ -252,7 +269,7 @@ function parseCandidates(text,role){
    .replace(/\b\d{1,2}:\d{2}\b.*$/,'')
    .replace(/\s+/g,' ').replace(/^[,;: -]+|[,; ]+$/g,'').trim();
   const looksLikeAddress = value =>
-   /(?:обл\.?|область|край|республик|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.?|дом|кв\.?)/i.test(value);
+   /(?:обл\.?|область|край|республик|город|гор\.?|г\.|ул\.?|улица|проспект|пер\.?|переулок|шоссе|д\.?|дом|кв\.?|село|деревн|пос[её]лок|(?:^|[\s,])с\.?)/i.test(value);
   const isDateLine = x =>
    /^(?:от\s+)?\d{1,2}[.\-/]\d{1,2}[.\-/]\d{4}(?:\s*г\.?)?$/i.test(x) ||
    /^(?:от\s+)?\d{1,2}\s+[А-ЯЁа-яё]+\s+\d{4}\s*г?\.?$/i.test(x);
@@ -292,10 +309,10 @@ function parseCandidates(text,role){
     const hasRegion=/(?:обл\.?|область|край|республик|автономн)/i.test(joined);
     const hasStreet=/(?:улица|проспект|переулок|бульвар|шоссе|набережная|(?:^|[\s,])(?:ул|пр|пер)\.?(?:[\s,]|$))/i.test(joined);
     const hasCity=/(?:город|гор\.?|(?:^|[\s:,.])г\.)\s*[А-ЯЁ]/i.test(joined) ||
+     /(?:село|деревн|пос[её]лок|пгт|район|р-н|(?:^|[\s:,.])с\.)/i.test(joined) ||
      /(?:^|\s)[А-ЯЁ][А-ЯЁ -]{2,}\s*,\s*(?:УЛ\.?|УЛИЦА|ПР\.?|ПЕР\.?)/i.test(joined);
-    if(hasRegion && hasCity && hasStreet && joined.length>=12){
-     address=joined; addressConfidence='high';
-    }
+    const district=block.some(x=>/^[А-ЯЁ-]{6,}(?:СКИЙ|СКОГО|СКАЯ)$/i.test(x));
+    if(hasRegion && (hasCity||district) && hasStreet && joined.length>=12){
    }
   }
   // Страница со штампом регистрации: берём только адрес.
@@ -452,10 +469,11 @@ async function handleOcrFiles(files){
     allTexts.push((pdf?'PDF':'ФОТО')+' '+(i+1)+': '+file.name+'\n'+text);
     if(!text)continue;
     let candidates=role==='property'?parseEgrnCandidates(text):parseCandidates(text,role);
-    if(role!=='property'){
+    if(role!=='property'&&!pdf){
      const isRegistration=detectRegistrationPage(text,candidates);
      candidates=isRegistration?candidates.filter(c=>c.key.endsWith('_reg_address')):candidates.filter(c=>!c.key.endsWith('_reg_address'));
     }
+    // A multi-page PDF can contain passport data and registration stamps together; keep both groups.
     for(const c of candidates)if(!allCandidates.some(x=>x.key===c.key))allCandidates.push(c);
    }catch(fileError){
     console.error('Ошибка распознавания '+file.name,fileError);
