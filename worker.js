@@ -7,6 +7,32 @@ export default {
       return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     }
 
+    if (url.pathname === "/api/egrn/start") {
+      if (request.method !== "POST") return Response.json({ error: "Поддерживается только POST." }, { status: 405 });
+      const apiKey=env.YANDEX_API_KEY, folderId=env.YANDEX_FOLDER_ID;
+      if(!apiKey||!folderId)return Response.json({error:"Не настроены секреты YANDEX_API_KEY и YANDEX_FOLDER_ID."},{status:503});
+      try{
+        const body=await request.json(), pdfBase64=body?.pdfBase64;
+        if(typeof pdfBase64!=="string"||!pdfBase64||pdfBase64.length>14000000)return Response.json({error:"PDF отсутствует или превышает лимит 10 МБ."},{status:413});
+        const upstream=await fetch("https://ai.api.cloud.yandex.net/ocr/v1/recognizeTextAsync",{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Api-Key ${apiKey}`,"x-folder-id":folderId},body:JSON.stringify({mimeType:"application/pdf",languageCodes:["ru"],model:"page",content:pdfBase64})});
+        const result=await upstream.json().catch(()=>({}));
+        if(!upstream.ok||!result.id)return Response.json({error:result?.message||`Yandex OCR: ошибка ${upstream.status}.`},{status:upstream.status||502});
+        return Response.json({operationId:result.id},{headers:{"Cache-Control":"no-store"}});
+      }catch(error){return Response.json({error:error?.message||"Не удалось отправить PDF в Yandex Cloud."},{status:500})}
+    }
+    if (url.pathname === "/api/egrn/result") {
+      if(request.method!=="GET")return Response.json({error:"Поддерживается только GET."},{status:405});
+      const apiKey=env.YANDEX_API_KEY,folderId=env.YANDEX_FOLDER_ID,operationId=url.searchParams.get("operationId");
+      if(!apiKey||!folderId)return Response.json({error:"Не настроены секреты YANDEX_API_KEY и YANDEX_FOLDER_ID."},{status:503});
+      if(!operationId||!/^[a-zA-Z0-9_-]{8,200}$/.test(operationId))return Response.json({error:"Некорректный идентификатор OCR-операции."},{status:400});
+      try{
+        const upstream=await fetch("https://ai.api.cloud.yandex.net/ocr/v1/getRecognition?operationId="+encodeURIComponent(operationId),{headers:{"Authorization":`Api-Key ${apiKey}`,"x-folder-id":folderId}});
+        const rawText=await upstream.text();
+        if(!upstream.ok)return Response.json({error:rawText.slice(0,1000)||`Yandex OCR: ошибка ${upstream.status}.`},{status:upstream.status});
+        return Response.json({ready:!!rawText.trim(),rawText},{headers:{"Cache-Control":"no-store"}});
+      }catch(error){return Response.json({error:error?.message||"Не удалось получить результат Yandex Cloud."},{status:502})}
+    }
+
     if (url.pathname === "/api/ocr") {
       if (request.method !== "POST") {
         return Response.json(
