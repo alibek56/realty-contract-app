@@ -492,25 +492,10 @@ async function handleOcrFile(file){
  }catch(err){console.error(err);setStatus('#ocrProgress','Не удалось распознать фото: '+(err.message||'ошибка OCR')+'. Проверьте интернет при первой загрузке или вставьте текст через функцию «Сканировать текст» iPhone.','error')}
  finally{button.disabled=false}
 }
-let registrationPhoto=null,passportPhoto=null;
-function resetPairPhotos(){registrationPhoto=null;passportPhoto=null;$('#ocrRegistrationPhoto').value='';$('#ocrPassportPhoto').value=''}
-$('#chooseRegistrationPhoto').addEventListener('click',()=>$('#ocrRegistrationPhoto').click());
-$('#choosePassportPhoto').addEventListener('click',()=>$('#ocrPassportPhoto').click());
-$('#ocrRegistrationPhoto').addEventListener('change',e=>{
- registrationPhoto=e.target.files&&e.target.files[0]||null;
- setStatus('#ocrProgress',registrationPhoto?(passportPhoto?'Обе фотографии выбраны. Запускаю распознавание…':'Фото регистрации выбрано. Теперь нажми «Фото 2 — паспорт».'):'Фото не выбрано.','ok');
- if(registrationPhoto&&passportPhoto){const pair=[registrationPhoto,passportPhoto];resetPairPhotos();handleOcrFiles(pair)}
-});
-$('#ocrPassportPhoto').addEventListener('change',e=>{
- passportPhoto=e.target.files&&e.target.files[0]||null;
- setStatus('#ocrProgress',passportPhoto?(registrationPhoto?'Обе фотографии выбраны. Запускаю распознавание…':'Фото паспортных данных выбрано. Теперь нажми «Фото 1 — регистрация».'):'Фото не выбрано.','ok');
- if(registrationPhoto&&passportPhoto){const pair=[registrationPhoto,passportPhoto];resetPairPhotos();handleOcrFiles(pair)}
-});
 $('#chooseCamera').addEventListener('click',()=>$('#ocrCamera').click());
 $('#ocrImage').addEventListener('change',e=>{
  const files=Array.from(e.target.files||[]);
- if(files.length>1)handleOcrFiles(files);
- else handleOcrFile(files[0]);
+ if(files.length)handleOcrFiles(files);
  e.target.value='';
 });
 $('#ocrCamera').addEventListener('change',e=>{handleOcrFile(e.target.files&&e.target.files[0]);e.target.value=''});
