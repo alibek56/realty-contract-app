@@ -20,9 +20,29 @@ const FIELDSETS={
  ]
 };
 const $=s=>document.querySelector(s); const formRoot=$('#formFields'); let activeTemplate='cash';
+function currentContractDate(){
+ const now=new Date();
+ const parts=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(now);
+ const get=t=>parts.find(p=>p.type===t)?.value||'';
+ return {numeric:get('day')+'.'+get('month')+'.'+get('year'),day:Number(get('day')),month:Number(get('month')),year:Number(get('year'))};
+}
+function contractDateWords(date){
+ const ones=['','первое','второе','третье','четвёртое','пятое','шестое','седьмое','восьмое','девятое','десятое','одиннадцатое','двенадцатое','тринадцатое','четырнадцатое','пятнадцатое','шестнадцатое','семнадцатое','восемнадцатое','девятнадцатое'];
+ const months=['','января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+ const units=['','одна','две','три','четыре','пять','шесть','семь','восемь','девять'];
+ const teens=['десять','одиннадцать','двенадцать','тринадцать','четырнадцать','пятнадцать','шестнадцать','семнадцать','восемнадцать','девятнадцать'];
+ const decades=['','','двадцать','тридцать','сорок','пятьдесят','шестьдесят','семьдесят','восемьдесят','девяносто'];
+ const hundreds=['','сто','двести','триста','четыреста','пятьсот','шестьсот','семьсот','восемьсот','девятьсот'];
+ const underThousand=x=>{let s=hundreds[Math.floor(x/100)],r=x%100;if(r>=10&&r<20)s+=(s?' ':'')+teens[r-10];else{s+=(s?' ':'')+(decades[Math.floor(r/10)]||'');s+=(r%10?' '+units[r%10]:'')}return s.trim()};
+ const day=date.day<20?ones[date.day]:date.day===20?'двадцатое':date.day===30?'тридцатое':date.day<30?'двадцать '+ones[date.day-20]:'тридцать первое';
+ const ordinal=['','первого','второго','третьего','четвёртого','пятого','шестого','седьмого','восьмого','девятого','десятого','одиннадцатого','двенадцатого','тринадцатого','четырнадцатого','пятнадцатого','шестнадцатого','семнадцатого','восемнадцатого','девятнадцатого'];
+ const yearTail=n=>n<20?ordinal[n]:n===20?'двадцатого':n===30?'тридцатого':n<30?'двадцать '+ordinal[n-20]:n<40?'тридцать '+ordinal[n-30]:underThousand(n);
+ const year=date.year>2000&&date.year<2100?'две тысячи '+yearTail(date.year-2000):underThousand(date.year);
+ return '«'+day+'» '+months[date.month]+' '+year+' года';
+}
 function renderFields(){activeTemplate=document.querySelector('input[name="template"]:checked').value;formRoot.replaceChildren();let group=null,grid=null;
  for(const row of FIELDSETS[activeTemplate]){const [label,key,heading]=row;if(heading){group=document.createElement('section');group.className='group';const h=document.createElement('h3');h.textContent=heading;grid=document.createElement('div');grid.className='fields';group.append(h,grid);formRoot.append(group)}
-  const wrap=document.createElement('label');wrap.className='field';const title=document.createElement('span');title.textContent=label;const input=document.createElement('input');input.type='text';input.autocomplete='off';input.dataset.key=key;input.placeholder='Введите значение';wrap.append(title,input);grid.append(wrap);
+  const wrap=document.createElement('label');wrap.className='field';const title=document.createElement('span');title.textContent=label;const input=document.createElement('input');input.type='text';input.autocomplete='off';input.dataset.key=key;input.placeholder='Введите значение';if(key==='contract_city'||key==='contract_city_line')input.value='г. Оренбург';if(key==='contract_date')input.value=currentContractDate().numeric;if(key==='contract_date_words')input.value=contractDateWords(currentContractDate());wrap.append(title,input);grid.append(wrap);
  }
 }
 document.querySelectorAll('input[name="template"]').forEach(x=>x.addEventListener('change',renderFields));renderFields();
