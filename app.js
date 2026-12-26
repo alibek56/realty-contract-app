@@ -158,6 +158,15 @@ function parseCandidates(text,role,options={}){
   }
   // Prefer the machine-readable passport zone for surname and given name.
   // OCR often shifts the captions «Имя» / «Отчество» on photographed passports.
+  // Fallback when Yandex Cloud combines passport captions and values into one line.
+  const labelledFio=flatPersonText.match(/фамилия\s*[:№-]?\s*([А-ЯЁ-]{2,})[\s,;]+имя\s*[:№-]?\s*([А-ЯЁ-]{2,})[\s,;]+отчество\s*[:№-]?\s*([А-ЯЁ-]{2,})/i);
+  const valuesBeforeLabels=flatPersonText.match(/([А-ЯЁ-]{2,})\s+фамилия\s+([А-ЯЁ-]{2,})\s+имя\s+([А-ЯЁ-]{2,})\s+отчество/i);
+  const inlineFio=labelledFio||valuesBeforeLabels;
+  if(inlineFio){
+    if(!surname)surname=cleanNameToken(inlineFio[1]);
+    if(!name)name=cleanNameToken(inlineFio[2]);
+    if(!patronymic)patronymic=cleanNameToken(inlineFio[3]);
+  }
   // MRZ may be split or spaced by OCR. Normalize whitespace before searching.
   const mrzSource=all.replace(/\s+/g,'');
   const mrzMatch=mrzSource.match(/P[N<]?RUS([A-Z<]{8,})/i);
@@ -171,7 +180,6 @@ function parseCandidates(text,role,options={}){
     };
     if(/^[A-Z]{3,}$/i.test(mrzSurname))surname=transliterate(mrzSurname);
     if(given[0]&&/^[A-Z]{3,}$/i.test(given[0]))name=transliterate(given[0]);
-    if(!patronymic&&given[1]&&/^[A-Z]{3,}$/i.test(given[1]))patronymic=transliterate(given[1]);
   }
   const personField=hasField(prefix+'name')
     ? prefix+'name'
