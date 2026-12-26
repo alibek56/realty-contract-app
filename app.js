@@ -342,7 +342,7 @@ function parseEgrnCandidates(text){
    if(!m)continue;
    const parts=[cleanValue(m[1])];
    for(let j=i+1;j<lines.length&&j<=i+3;j++){
-    if(/^(?:номер,?\s*тип\s*этажа|площадь|назначение|наименование|кадастровая стоимость|сведения о кадастровом инженере|вид объекта|кадастровый номер)\b/i.test(lines[j]))break;
+    if(/^(?:номер,?\s*тип\s*этажа|площадь|назначение|наименование|кадастровая стоимость|сведения о кадастровом инженере|вид объекта|кадастровый номер)(?:\s|$)/i.test(lines[j]))break;
     if(lines[j])parts.push(cleanValue(lines[j]));
    }
    return parts.filter(Boolean).join(' ').trim();
@@ -691,7 +691,7 @@ async function runEgrnRecognition(){
   }
   const recognized=all.join('\\n\\n');$('#egrnText').value=recognized;
   const candidates=parseEgrnCandidates(recognized);renderCandidateList(candidates,'property',true,'#egrnCandidates');
-  setStatus('#egrnStatus',`Готово: обработано файлов ${files.length}, найдено полей ${candidates.length}. Данные с высокой уверенностью внесены в пустые поля договора; остальные можно проверить и подставить ниже.`,'ok');
+  setStatus('#egrnStatus',`Готово: обработано файлов ${files.length}, найдено полей ${candidates.length}. Данные внесены в пустые поля договора. Поле статуса регистрации жильцов оставлено пустым: в выписке ЕГРН такие сведения отсутствуют. Проверьте значения по оригиналу.`,'ok');
  }catch(err){console.error(err);setStatus('#egrnStatus','Не удалось обработать выписку: '+(err.message||'ошибка'),'error')}
  finally{egrnBusy=false;btn.disabled=false}
 }
